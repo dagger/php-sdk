@@ -29,6 +29,13 @@ type PhpSDK {
   pub globalClient: Boolean
 
   """
+  The Composer packages a Dagger release publishes.
+  """
+  pub libraries: Libraries! {
+    Libraries(mod: modAt(".", directory.asWorkspace, ""))
+  }
+
+  """
   Find the PHP client root containing the workspace cwd: the directory of the
   nearest composer.json, relative to the workspace root. A module's or a PHP
   program's vendored SDK carries its own composer.json under sdk/, so the

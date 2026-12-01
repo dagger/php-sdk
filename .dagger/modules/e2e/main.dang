@@ -1119,6 +1119,41 @@ type E2e {
   }
 
   """
+  The published packages split the SDK: the library has no generated code and the
+  core client nothing else, no class file is in both, and the core client
+  requires the library at exactly its version, or at the requirement it is given.
+  """
+  pub librariesDistCheck(ws: Workspace!): Void @check {
+    let schema = phpSdk.mod(ws, path: entrypointModulePath, findUp: false).clientSchema
+    let dist = phpSdk.libraries.dist("1.0.0-beta.1", schema)
+    let library = dist.directory("dagger")
+    let core = dist.directory("clients-core")
+
+    assert(library.entries.join(" ") == "LICENSE README.md composer.json src/", "dagger/dagger has other files: " + library.entries.join(" "))
+    assert(core.entries.join(" ") == "LICENSE README.md composer.json generated/", "dagger/clients-core has other files: " + core.entries.join(" "))
+    assert(library.exists("src/dag.php"), "dagger/dagger should have dag()")
+    assert(core.exists("generated/Client.php"), "dagger/clients-core should have the client")
+    assert(core.exists("generated/Clients") == false, "dagger/clients-core should have no module client")
+    let libraryClasses = library.directory("src").glob("**/*.php")
+    core.directory("generated").glob("**/*.php").each { path =>
+      assert(contains(libraryClasses, path) == false, "both packages have the class file " + path)
+    }
+
+    assertContains(library.file("src/Connection/version.php").contents, "return '1.0.0-beta.1';", "dagger/dagger should carry its version")
+    let composer = library.file("composer.json").contents
+    assertContains(composer, "\"Dagger\\\\\": \"src/\"", "dagger/dagger should autoload src/ alone")
+    assertNotContains(composer, "generated/", "dagger/dagger should not autoload generated/")
+    assertContains(composer, "\"suggest\": {\n        \"dagger/clients-core\"", "dagger/dagger should suggest dagger/clients-core")
+    let requirement = json.withContents((core.file("composer.json").contents :: Dagger.JSON!)).field(["require", "dagger/dagger"]).asString
+    assert(requirement == "1.0.0-beta.1", "dagger/clients-core should require dagger/dagger at exactly its version: " + requirement)
+    phpSdk.libraries.check(dist)
+
+    let main = phpSdk.libraries.dist("1.0.0-beta.1", schema, requirement: "dev-main")
+    assertContains(main.file("clients-core/composer.json").contents, "\"dagger/dagger\": \"dev-main\"", "the requirement argument should replace the version")
+    null
+  }
+
+  """
   The unit tests of the PHP library.
   """
   pub sdkUnitCheck(ws: Workspace!): Void @check {
