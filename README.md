@@ -467,6 +467,32 @@ Generation fails, and applies none of its changes, in these cases:
   generation's log; the error itself carries only the exit code.
 - A client module adds a field to a core type other than `Query`.
 
+## Published libraries
+
+A PHP program that does not use this SDK's generation installs two Composer
+packages:
+
+- `dagger/dagger`: the library, `sdk/src/`, without API classes.
+- `dagger/clients-core`: the core client, generated for one Dagger release. It
+  requires `dagger/dagger` at exactly the same version.
+
+```sh
+composer require dagger/dagger:^1.0@beta dagger/clients-core:^1.0@beta
+```
+
+While releases are betas, name both packages. Composer reads stability flags
+from the root project only, so a project that requires `dagger/clients-core`
+alone does not get a beta of `dagger/dagger`, unless its `minimum-stability` is
+`beta` or lower.
+
+A module or a program with a generated `sdk/` already has both in it, as one
+package `dagger/dagger`. Do not add `dagger/clients-core` there: Composer refuses
+it, because `./sdk` does not have the version it requires.
+
+The release of dagger/dagger builds both packages with `libraries.dist` at a
+pinned commit of this repository and publishes them.
+`libraries.check` installs them into a clean project.
+
 ## Skipping generation
 
 To exclude a directory tree from generation, drop an empty

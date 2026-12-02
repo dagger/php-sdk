@@ -439,22 +439,33 @@ type Mod {
   }
 
   """
+  The SDK library's files, with what only generation needs.
+  """
+  pub sdkLibrary: Directory! {
+    currentModule.source.directory("sdk").filter(include: ["src/**", "scripts/**", "bin/**", "composer.json", "composer.lock", "LICENSE"])
+  }
+
+  """
+  A container with library at /sdk and the core client of a schema file generated
+  into it.
+  """
+  pub withCore(library: Directory!, schema: File!): Container! {
+    phpContainer
+      .withDirectory("/sdk", library)
+      .withWorkdir("/sdk")
+      .withExec(["composer", "install", "--no-dev"])
+      .withMountedFile("/schema.json", schema)
+      .withExec(["php", "scripts/codegen.php", "dagger:codegen", "--schema-file", "/schema.json"])
+  }
+
+  """
   The SDK library with its client and its module clients generated, without what
   only generation needs. Each client's schema is read in the target view, as
   the core schema is.
   """
   let sdkTree: Directory! {
-    let library = phpContainer
-      .withDirectory(
-        "/sdk",
-        currentModule.source.directory("sdk"),
-        include: ["src/**", "scripts/**", "bin/**", "composer.json", "composer.lock", "LICENSE"],
-      )
-      .withWorkdir("/sdk")
-    let core = (if (writesGlobalClient) { library } else { library.withoutFile("src/dag.php") })
-      .withExec(["composer", "install", "--no-dev"])
-      .withMountedFile("/schema.json", clientSchema)
-      .withExec(["php", "scripts/codegen.php", "dagger:codegen", "--schema-file", "/schema.json"])
+    let library = if (writesGlobalClient) { sdkLibrary } else { sdkLibrary.withoutFile("src/dag.php") }
+    let core = withCore(library, clientSchema)
     let generated = knownClients.reduce(core) { ctr, client =>
       let pin = if (client.kind == ModuleSourceKind.GIT_SOURCE) { ["--pin", client.pin] } else { [] :: [String!]! }
       ctr
