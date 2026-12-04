@@ -12,9 +12,21 @@ module clients, which this SDK generates into the `sdk/` of a module or a PHP
 program; see [Module clients](#module-clients).
 
 The PHP library and codegen live under [`sdk/`](./sdk), vendored from
-dagger/dagger; [`sdk/VENDOR.md`](./sdk/VENDOR.md) records the commit. Generation
-writes them into each module with a client generated against
-`v1.0.0-beta.31`.
+dagger/dagger; [`sdk/VENDOR.md`](./sdk/VENDOR.md) records the commit.
+
+On this work-in-progress branch, a module or a PHP program installs the library,
+`dagger/dagger`, and the core client, `dagger/clients-core`, from Packagist at
+`dev-main`, until the next release switches them to that release. `sdk/` holds the
+module clients, `dagger/module-clients`, with `bin/dagger-module` and the
+entrypoint. A template module requires only the module clients and relies on
+`minimum-stability: dev`. `dagger generate` runs `composer update` for the library
+and the core client whenever Dagger reruns the Composer step, after any change of
+the module source or Composer files; otherwise Dagger replays the cached step.
+`bin/dagger-module` and the client codegen come from this SDK: they match the
+library only while dagger/dagger publishes it from the same php-sdk commit,
+785f05fc98 today. The core client follows dagger/dagger `main`, so a call to a
+field the engine lacks fails. A PHP program outside `dagger run` provisions the
+CLI `v1.0.0-beta.32`, not released yet.
 
 ## PHP version
 
@@ -77,20 +89,13 @@ return core()->container()->from('alpine:3.24');
 ### Global client
 
 Code written for the built-in PHP runtime calls the global client,
-`Dagger\dag()`, which `sdk/src/dag.php` defines and `sdk/src/functions.php`
-loads when the file is there. Generation keeps the file when the module is on the
-built-in runtime (`[runtime] source = "php"`, or `"sdk": {"source": "php"}` in a
-legacy `dagger.json`) or its `sdk/` already has `dag()`, in `dag.php` or in the
-`functions.php` an earlier release of this SDK wrote. A new module does not get
-it.
+`Dagger\dag()`. The library from Packagist always defines it.
 
 `dag()` returns the same client as `core()`, so it restores core calls only. Call
 a dependency through `Dagger\Clients\<Name>`; see [Module clients](#module-clients).
 
-The `globalClient` setting overrides that: `true` writes `dag()`, and `false`
-leaves it out. `dagger call php-sdk mod ... generate` reads it from
-`[sdks.php.scopes."<module path>".settings]` in `dagger.toml`. The global client is
-temporary: move the code to `core()` and set `globalClient = false`.
+The `globalClient` setting has no effect with the published libraries. The global
+client is temporary: move the code to `core()`.
 
 ## Function roles
 
@@ -210,14 +215,14 @@ adds the starter template's files that the module does not have, as the engine's
 PHP runtime does. The `template` setting selects the template. A new module in a
 directory that already has a `composer.json` keeps it and gets no starter files.
 
-A module whose `composer.json` has no path repository `./sdk` also moves to the
-entrypoint. Generation adds that repository and the requirement
-`dagger/dagger: *@dev` with Composer's own commands, as it does for a PHP
-program. [Module clients](#module-clients) describes that wiring. These commands
-keep the other keys but may reformat the file. They replace a `dagger/dagger`
-requirement that the module already has, such as a version from Packagist. A
-module that already has the `./sdk` repository keeps its `composer.json`
-unchanged.
+A module whose `composer.json` does not require `dagger/module-clients` also
+moves to the entrypoint. Generation adds the path repository `./sdk` and the
+requirements of the module clients, the library and the core client with
+Composer's own commands, as it does for a PHP program. [Module
+clients](#module-clients) describes that wiring. These commands keep the other
+keys but may reformat the file. They replace a `dagger/dagger` requirement that
+the module already has. A module that already requires `dagger/module-clients`
+keeps its `composer.json` unchanged.
 
 A Composer path repository or autoload directory outside the module, such as `../lib`,
 moves with the module. Generation lists each such directory in the manifest's
@@ -437,7 +442,7 @@ its address and to the commit the engine resolved it to. Commit `sdk/` with its 
 A scope without a module is a PHP program, such as a Composer project that calls
 Dagger. Its clients generate the same way, against the same core schema as a
 module's, without workspace fields such as `currentWorkspace`. Generation also adds
-the path repository `./sdk` and the requirement `dagger/dagger: *@dev` to its
+the path repository `./sdk` and the requirements of the three packages to its
 `composer.json` with Composer's own commands, which keep the other keys but may
 reformat the file, then updates `composer.lock`. When the last client is removed,
 generation keeps the Composer wiring and regenerates `sdk/` without clients. A
@@ -451,9 +456,9 @@ Generation fails, and applies none of its changes, in these cases:
 - A scope without a module and without `composer.json` is given clients.
 - A program's `composer.json`, or a module's without the `./sdk` repository, names
   another repository `dagger-sdk`, which generation would replace with `./sdk`.
-- The Composer repositories of such a program or module install `dagger/dagger`
-  from somewhere other than `./sdk`, such as an earlier repository or a filter on
-  `./sdk`.
+- The Composer repositories of such a program or module install
+  `dagger/module-clients` from somewhere other than `./sdk`, such as an earlier
+  repository or a filter on `./sdk`.
 - A client is the module itself, by its path. A module of a workspace opened from
   Git can arrive as a Git client, which this check does not catch.
 - Two clients have the same name once case and separators are ignored, such as
@@ -485,9 +490,7 @@ from the root project only, so a project that requires `dagger/clients-core`
 alone does not get a beta of `dagger/dagger`, unless its `minimum-stability` is
 `beta` or lower.
 
-A module or a program with a generated `sdk/` already has both in it, as one
-package `dagger/dagger`. Do not add `dagger/clients-core` there: Composer refuses
-it, because `./sdk` does not have the version it requires.
+A module or a program with a generated `sdk/` already requires both.
 
 The release of dagger/dagger builds both packages with `libraries.dist` at a
 pinned commit of this repository and publishes them.
