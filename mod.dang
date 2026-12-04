@@ -55,11 +55,6 @@ type Mod {
   let clients: [ModuleSource!]
 
   """
-  The globalClient setting, null when unset.
-  """
-  let globalClientSetting: Boolean
-
-  """
   Whether generation creates this module, which has no manifest yet.
   """
   let created: Boolean!
@@ -67,6 +62,7 @@ type Mod {
   let phpImage: String! = "php:8.4-cli-alpine@sha256:ef24d42ed7297dc8c9a6672988594c5f18702a434b3af48a3128fed8d2569746"
   let composerImage: String! = "composer/composer:2.8-bin@sha256:c735b6a52ea118693178babc601984dbbbd07f1d31ec87eaa881173622b467ed"
   let entrypointPath: String! = "sdk/entrypoint"
+  let libraryRequirement: String! = "dev-main"
 
   """
   Module root relative to the client's cwd.
@@ -346,7 +342,7 @@ type Mod {
   """
   The workspace with this PHP program's clients generated into its sdk/, at the
   workspace root. A program is a scope without a module: its composer.json gets
-  the path repository ./sdk and requires dagger/dagger, and its composer.lock
+  the path repository ./sdk and requires dagger/module-clients, and its composer.lock
   follows. A program without clients is left as it is, unless this SDK wrote its
   sdk/, which is then regenerated without them.
   """
@@ -371,8 +367,8 @@ type Mod {
   }
 
   """
-  The source with its composer.json requiring dagger/dagger from the path
-  repository ./sdk, which holds the SDK and its clients, and its composer.lock
+  The source with its composer.json requiring dagger/module-clients from the
+  path repository ./sdk and the published libraries, and its composer.lock
   following. Composer's own commands keep the other keys.
   """
   let withSdkPackage(source: Container!): Container! {
@@ -384,18 +380,18 @@ type Mod {
     }
     let repository = if (usesSdkRepository) { source } else { source.withExec(["composer", "config", "repositories.dagger-sdk", "path", "./sdk"]) }
     let wired = repository
-      .withExec(["composer", "require", "--no-update", "dagger/dagger:*@dev"])
+      .withExec(["composer", "require", "--no-update", "dagger/module-clients:*@dev", "dagger/dagger:" + libraryRequirement, "dagger/clients-core:" + libraryRequirement])
       .withExec(composerCommand)
     if (wired.file("composer.lock").contents.containsMatch(Regexp(sdkLockPattern)) == false) {
-      raise label + " has a Composer repository that provides dagger/dagger in place of ./sdk, which holds the SDK and its clients: remove that repository, or the filters on ./sdk"
+      raise label + " has a Composer repository that provides dagger/module-clients in place of ./sdk, which holds the module clients: remove that repository, or the filters on ./sdk"
     }
     wired
   }
 
   """
-  dagger/dagger in a composer.lock, installed from the path repository ./sdk.
+  dagger/module-clients in a composer.lock, installed from the path repository ./sdk.
   """
-  let sdkLockPattern: String! = "\"name\": \"dagger/dagger\",[^}]*\"dist\": \\{\\s*\"type\": \"path\",\\s*\"url\": \"(\\./)?sdk/?\""
+  let sdkLockPattern: String! = "\"name\": \"dagger/module-clients\",[^}]*\"dist\": \\{\\s*\"type\": \"path\",\\s*\"url\": \"(\\./)?sdk/?\""
 
   """
   The module at its workspace path under /work, beside the Composer paths
@@ -459,39 +455,25 @@ type Mod {
   }
 
   """
-  The SDK library with its client and its module clients generated, without what
-  only generation needs. Each client's schema is read in the target view, as
-  the core schema is.
+  The package dagger/module-clients: the module clients and the call command,
+  requiring the published library and core client at libraryRequirement. Each
+  client's schema is read in the target view, as the core schema is.
   """
   let sdkTree: Directory! {
-    let library = if (writesGlobalClient) { sdkLibrary } else { sdkLibrary.withoutFile("src/dag.php") }
-    let core = withCore(library, clientSchema)
+    let core = withCore(sdkLibrary, clientSchema)
     let generated = knownClients.reduce(core) { ctr, client =>
       let pin = if (client.kind == ModuleSourceKind.GIT_SOURCE) { ["--pin", client.pin] } else { [] :: [String!]! }
       ctr
         .withMountedFile("/client-schema.json", client.withEngineVersion(targetEngineVersion).clientSchemaIntrospectionJson)
         .withExec(["php", "scripts/codegen.php", "dagger:codegen", "--schema-file", "/client-schema.json", "--client", client.moduleName, "--address", clientAddress(client)] + pin)
     }
-    generated
-      .directory("/sdk")
-      .withoutDirectory("vendor")
-      .withoutDirectory("scripts")
-      .withoutFile("composer.lock")
+    let clients = if (knownClients.length > 0) { directory.withDirectory("generated/Clients", generated.directory("/sdk/generated/Clients")) } else { directory }
+    let composer = "{\n    \"name\": \"dagger/module-clients\",\n    \"license\": \"Apache-2.0\",\n    \"require\": {\n        \"dagger/dagger\": \"" + libraryRequirement + "\",\n        \"dagger/clients-core\": \"" + libraryRequirement + "\"\n    },\n    \"autoload\": {\n        \"psr-4\": {\n            \"Dagger\\\\\": \"generated/\"\n        }\n    }\n}\n"
+    clients
+      .withFile("bin/dagger-module", sdkLibrary.file("bin/dagger-module"))
+      .withFile("LICENSE", sdkLibrary.file("LICENSE"))
+      .withNewFile("composer.json", composer)
       .withNewFile(".gitattributes", "** linguist-generated\n")
-  }
-
-  """
-  Whether generation writes the global client, dag(): the globalClient setting,
-  or, unset, whether the code may call it. Code the built-in PHP runtime ran
-  does. So does code whose sdk/ has
-  dag(): in dag.php, or in functions.php as releases before the setting wrote it.
-  """
-  let writesGlobalClient: Boolean! {
-    let onRuntime = hasEntrypoint == false and runtimeSource == "php"
-    # Migration shim: releases before globalClient defined dag() in functions.php.
-    # Drop it once no module keeps an sdk/ from those releases.
-    let earlier = fileExists("sdk/src/functions.php") and contentsOf("sdk/src/functions.php").contains("function dag(")
-    globalClientSetting ?? (onRuntime or fileExists("sdk/src/dag.php") or earlier)
   }
 
   """
@@ -515,17 +497,17 @@ type Mod {
   }
 
   """
-  Whether generation adds the path repository ./sdk to the module's
-  composer.json. composer require would replace a dagger/dagger constraint the
-  module chose, so a module that has the repository is left as it is.
+  Whether generation wires the module's composer.json to ./sdk and the published
+  libraries: it does not require dagger/module-clients yet. composer require
+  replaces the dagger/dagger constraint the module chose.
   """
   let wiresSdkRepository: Boolean! {
-    fileExists("composer.json") and usesSdkRepository == false
+    fileExists("composer.json") and contentsOf("composer.json").contains("\"dagger/module-clients\"") == false
   }
 
   let composerCommand: [String!]! {
     if (fileExists("composer.lock")) {
-      ["composer", "update", "--with-all-dependencies", "--minimal-changes", "dagger/dagger"]
+      ["composer", "update", "--with-all-dependencies", "--minimal-changes", "dagger/module-clients", "dagger/dagger", "dagger/clients-core"]
     } else {
       ["composer", "install"]
     }
@@ -720,11 +702,12 @@ type Mod {
   }
 
   """
-  Whether sdk/ is the SDK's library, which generation may replace.
+  Whether sdk/ is this SDK's package, or the library an earlier release
+  vendored, which generation may replace.
   """
   pub ownsSdk: Boolean! {
     if (fileExists("sdk/composer.json")) {
-      stringField(parsedJson(contentsOf("sdk/composer.json")), "name") == "dagger/dagger"
+      ["dagger/module-clients", "dagger/dagger"].contains(stringField(parsedJson(contentsOf("sdk/composer.json")), "name"))
     } else {
       false
     }

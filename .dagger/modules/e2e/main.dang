@@ -199,12 +199,17 @@ type E2e {
     let moduleClass = generated.file("src/Layering.php").contents
     assertContains(moduleClass, "core()", "the default template should call the core API through core()")
     assertNotContains(moduleClass, "dag()", "the default template should not use the global client")
-    assert(generated.directory("sdk/src").exists("dag.php") == false, "a new module should not get the global client")
+    assert(generated.directory("sdk").exists("src") == false, "a new module should get the library from Packagist, not in sdk/")
+    let lock = generated.file("composer.lock").contents
+    ["dagger/dagger", "dagger/clients-core"].each { name =>
+      assert(lock.containsMatch(Regexp("\"name\": \"" + name + "\",\\s*\"version\": \"dev-main\",\\s*\"source\": \\{\\s*\"type\": \"git\",\\s*\"url\": \"https://github.com/")), "the lock should install " + name + " from Packagist at dev-main: " + lock)
+      null
+    }
     let earlierSdk = ws
       .withNewFile("/" + layeringModulePath + "/sdk/composer.json", "{\"name\": \"dagger/dagger\"}\n")
-      .withNewFile("/" + layeringModulePath + "/sdk/src/functions.php", "<?php\n\nnamespace Dagger;\n\nfunction dag(): Client\n{\n    return Dagger::getClientInstance();\n}\n")
+      .withNewFile("/" + layeringModulePath + "/sdk/src/functions.php", "<?php\n")
     let upgraded = phpSdk.generateScope(earlierSdk.withWorkdir(layeringModulePath), isModule: true, name: "layering", clients: [])
-    assert(upgraded.directory("sdk/src").exists("dag.php"), "a new module whose sdk/ from an earlier release has dag() should keep it")
+    assert(upgraded.directory("sdk").exists("src") == false, "an sdk/ an earlier release vendored should be replaced")
     assert(phpSdk.templates.{{name}}.map { t => t.name }.join(",") == "default,empty", "the templates should be default and empty")
     let empty = phpSdk(template: "empty").generateScope(root.asWorkspace(cwd: layeringModulePath), isModule: true, name: "layering", clients: [])
     assertNotContains(empty.file("src/Layering.php").contents, "DaggerFunction", "the empty template should have no function")
@@ -288,8 +293,7 @@ type E2e {
     assertContains(entry, "serve('/" + clientTargetPath + "', null)", "a local client should serve its module from the workspace root, without a pin")
     assert(exists(both, clientsDir + "/FileLister/FileLister.php"), "the client's type should be generated")
     assert(exists(both, clientsDir + "/FileMaker/Client.php"), "every client should be generated")
-    assert(exists(both, entrypointModulePath + "/sdk/generated/Client.php"), "core should still be generated")
-    assert(exists(both, entrypointModulePath + "/sdk/generated/FileLister.php") == false, "core should not hold a client's types")
+    assert(exists(both, entrypointModulePath + "/sdk/generated/Client.php") == false, "core should come from dagger/clients-core")
     assert(generatedEntrypoint(both, clients: [lister, maker]).changes(both).isEmpty, "a second generation with clients changed the module")
     let fewer = generatedEntrypoint(both, clients: [lister])
     assert(exists(fewer, clientsDir + "/FileMaker") == false, "a removed client's files should go")
@@ -308,13 +312,14 @@ type E2e {
     let programSdk = programPath + "/sdk/generated"
     let program = generatedProgram(local, [lister])
     assert(exists(program, programSdk + "/Clients/FileLister/Client.php"), "a program's client should be generated")
-    assert(exists(program, programSdk + "/Client.php"), "a program's core should be generated")
+    assert(exists(program, programSdk + "/Client.php") == false, "a program's core should come from dagger/clients-core")
     let composer = contentsOf(program, programPath + "/composer.json")
     assertContains(composer, "\"url\": \"./sdk\"", "a program should get the path repository ./sdk")
-    assertContains(composer, "\"dagger/dagger\": \"*@dev\"", "a program should require dagger/dagger")
+    assertContains(composer, "\"dagger/module-clients\": \"*@dev\"", "a program should require dagger/module-clients")
+    assertContains(composer, "\"dagger/clients-core\": \"dev-main\"", "a program should require dagger/clients-core at dev-main")
     assertContains(composer, "\"extra\": {\"keep\": true}", "a program's other keys should be kept, with their formatting")
     let lock = contentsOf(program, programPath + "/composer.lock")
-    assert(lock.containsMatch("\"name\": \"dagger/dagger\",[^}]*\"dist\": \\{\\s*\"type\": \"path\",\\s*\"url\": \"\\./sdk\""), "a program's composer.lock should install dagger/dagger from ./sdk")
+    assert(lock.containsMatch("\"name\": \"dagger/module-clients\",[^}]*\"dist\": \\{\\s*\"type\": \"path\",\\s*\"url\": \"\\./sdk\""), "a program's composer.lock should install dagger/module-clients from ./sdk")
     phpSdk.mod(local, path: entrypointModulePath, findUp: false).phpContainer
       .withDirectory("/program", program.directory("/" + programPath, include: ["composer.json", "composer.lock"]))
       .withWorkdir("/program")
@@ -323,8 +328,8 @@ type E2e {
     assert(generatedProgram(program, [lister]).changes(program).isEmpty, "a second generation of a program changed it")
     let emptied = generatedProgram(program, [])
     assert(exists(emptied, programSdk + "/Clients") == false, "removing a program's last client should remove generated/Clients")
-    assert(exists(emptied, programSdk + "/Client.php"), "removing a program's last client should keep its core")
-    assertContains(contentsOf(emptied, programPath + "/composer.json"), "\"dagger/dagger\": \"*@dev\"", "removing a program's last client should keep its Composer wiring")
+    assert(exists(emptied, programPath + "/sdk/composer.json"), "removing a program's last client should keep its sdk/")
+    assertContains(contentsOf(emptied, programPath + "/composer.json"), "\"dagger/module-clients\": \"*@dev\"", "removing a program's last client should keep its Composer wiring")
     let namedRepository = local.withNewFile("/" + programPath + "/composer.json", "{\"repositories\": {\"dagger-sdk\": {\"type\": \"vcs\", \"url\": \"https://example.com/x.git\"}}}\n")
     let taken = generatedProgram(namedRepository, [lister]).cwd rescue {
       err: Error => err.message
@@ -531,18 +536,12 @@ type E2e {
     assertNotContains(written, "engineVersion", "only a runtime reads engineVersion")
     assertNotContains(written, "include", "a module without patterns or paths outside it should not declare include")
     assertNotContains(written, "[runtime]", "the php runtime should be replaced")
-    assert(contentsOf(migrated, composer) == composerText, "Composer settings should not change")
+    assertContains(contentsOf(migrated, composer), "\"dagger/module-clients\": \"*@dev\"", "a module from an earlier release should require dagger/module-clients")
     assert(exists(migrated, entrypointModulePath + "/composer.lock"), "the lock should be written")
-    assert(exists(migrated, entrypointModulePath + "/sdk/generated/Client.php"), "the client should be generated")
+    assert(exists(migrated, entrypointModulePath + "/sdk/generated/Client.php") == false, "core should come from dagger/clients-core")
     assert(exists(migrated, entrypointModulePath + "/sdk/bin/dagger-module"), "the call command should be written")
     assert(exists(migrated, entrypointModulePath + "/sdk/tests") == false, "the SDK's tests are not for modules")
-    let dagPath = entrypointModulePath + "/sdk/src/dag.php"
-    assert(exists(migrated, dagPath), "a module from the PHP runtime should keep the global client")
-    assert(exists(generatedEntrypoint(migrated), dagPath), "a migrated module should keep the global client at its next generation")
-    assert(exists(generatedEntrypoint(ws, phpSdk(globalClient: false)), dagPath) == false, "globalClient = false should leave the global client out")
-    assert(exists(generatedEntrypoint(ws.withoutFile("/" + manifest), phpSdk(globalClient: true)), dagPath), "globalClient = true should give a new module the global client")
-    let recordedOff = recordedScope(ws, "/" + entrypointModulePath, "globalClient = false")
-    assert(exists(recordedOff.withChanges(phpSdk.mod(recordedOff, path: entrypointModulePath, findUp: false).generate), dagPath) == false, "a direct mod should read globalClient = false from dagger.toml")
+    assert(exists(migrated, entrypointModulePath + "/sdk/src") == false, "the library should come from dagger/dagger on Packagist")
 
     let fromJson = ws
       .withoutFile("/" + manifest)
@@ -557,15 +556,15 @@ type E2e {
       "a client class the schema no longer has should go",
     )
 
-    let nestedRule = generatedEntrypoint(ws.withNewFile("/" + entrypointModulePath + "/.gitignore", "/sdk/generated/\nbin/\n"))
+    let nestedRule = generatedEntrypoint(ws.withNewFile("/" + entrypointModulePath + "/.gitignore", "/sdk/composer.json\nbin/\n"))
     let nestedRules = contentsOf(nestedRule, entrypointModulePath + "/.gitignore")
     assertContains(nestedRules, "!/sdk/**\n", "a rule for a directory under sdk/ should be overridden")
     let tracked = nestedRule.directory(
       "/" + entrypointModulePath,
-      include: ["sdk/generated/Client.php", "sdk/bin/dagger-module"],
+      include: ["sdk/composer.json", "sdk/bin/dagger-module"],
       gitignore: true,
     )
-    assert(tracked.exists("sdk/generated/Client.php"), "the client should be visible to Git")
+    assert(tracked.exists("sdk/composer.json"), "the package should be visible to Git")
     assert(tracked.exists("sdk/bin/dagger-module"), "the call command should be visible to Git")
     assertNoChange(nestedRule, "a module with rules under sdk/")
 
@@ -623,7 +622,7 @@ type E2e {
     assertMoveRefused(ws.withNewFile("/" + manifest, "include = [\"!!notes\"]\n" + kept), "an exclusion of a name that starts with !", "its include pattern !!notes excludes a name that starts with !")
     assertMoveRefused(ws.withNewFile("/" + manifest, "include = [\"!./!notes\"]\n" + kept), "an exclusion that normalizes to a name that starts with !", "its include pattern !./!notes excludes a name that starts with !")
     assertMoveRefused(ws.withNewFile("/" + manifest, "exclude = [\"sdk/entrypoint/types.dang\"]\n" + kept), "an exclusion of a generated entrypoint file", "its exclusion sdk/entrypoint/types.dang drops files")
-    assertMoveRefused(ws.withNewFile("/" + manifest, "exclude = [\"sdk/src\"]\n" + kept), "an exclusion of the SDK library", "its exclusion sdk/src drops files")
+    assertMoveRefused(ws.withNewFile("/" + manifest, "exclude = [\"sdk/bin\"]\n" + kept), "an exclusion of the call command", "its exclusion sdk/bin drops files")
     assertMoveRefused(ws.withNewFile("/" + manifest, "include = [\"!notes\", \"..\"]\n" + kept), "an ancestor of the module after an exclusion", "its include pattern .. includes again after an exclusion")
     let hidden = ws.withNewFile(
       "/" + entrypointModulePath + "/src/Hidden.php",
@@ -643,8 +642,7 @@ type E2e {
     assert(contentsOf(seeded, moduleClass) == contentsOf(ws, moduleClass), "the seeded template should keep the module's files")
     assertContains(generationError(ws.withoutFile("/" + composer), phpSdk(template: "missing")), "unknown init template: missing", "a module seeded from an unknown template")
     let initialized = generatedEntrypoint(ws.withoutFile("/" + manifest))
-    assert(contentsOf(initialized, composer) == composerText, "a new module should keep its composer.json")
-    assert(exists(initialized, dagPath) == false, "a new module with a composer.json should not get the global client")
+    assertNotContains(contentsOf(initialized, composer), "\"authors\"", "a new module should keep its composer.json, not get the template's")
     assertMoveRefused(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", "v1.1.0")), "a module on an engine later than the target", "its engineVersion is later than v1.0.0-beta.31")
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", target))), "a module on the target engine should be eligible")
     assertMoveRefused(ws.withNewFile("/" + manifest, "disableDefaultFunctionCaching = true\n" + kept), "a module without default function caching", "it sets disableDefaultFunctionCaching")
@@ -674,7 +672,7 @@ type E2e {
     let wiredComposer = contentsOf(wired, composer)
     assertContains(contentsOf(wired, manifest), "source = \"./sdk/entrypoint\"", "a module without the ./sdk repository should move to the entrypoint")
     assertContains(wiredComposer, "\"url\": \"./sdk\"", "a module should get the path repository ./sdk")
-    assertContains(wiredComposer, "\"dagger/dagger\": \"*@dev\"", "a module should require dagger/dagger")
+    assertContains(wiredComposer, "\"dagger/module-clients\": \"*@dev\"", "a module should require dagger/module-clients")
     assertContains(wiredComposer, "\"php\": \"8.3.7\"", "a module's other Composer keys should be kept")
     assertContains(contentsOf(wired, entrypointModulePath + "/sdk/entrypoint/build.dang"), "\"--no-autoloader\"", "a module given the ./sdk repository should install from its Composer files alone")
     assertNoChange(wired, "a module given the ./sdk repository")
@@ -973,17 +971,6 @@ type E2e {
       .withExec(["dagger", "-m", ".", "call", "describe"], experimentalPrivilegedNesting: true, expect: ReturnType.FAILURE)
       .stderr
     assertContains(aliased, "GeometryShape", "a module loaded under another name should fail on the interface type the engine names otherwise")
-  }
-
-  """
-  The workspace with dagger.toml recording the setting line given for the scope
-  at key, in the SDK entry that names php-sdk as its module.
-  """
-  let recordedScope(ws: Workspace!, key: String!, line: String!): Workspace! {
-    let config = contentsOf(ws, "dagger.toml")
-    let entry = if (config.contains("[sdks.php]")) { "" } else { "\n[sdks.php]\nmodule = \"php-sdk\"\n" }
-    let record = entry + "\n[sdks.php.scopes.\"" + key + "\"]\nis-module = true\n\n[sdks.php.scopes.\"" + key + "\".settings]\n" + line + "\n"
-    ws.withNewFile("/dagger.toml", config + record)
   }
 
   """
