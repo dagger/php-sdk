@@ -22,9 +22,8 @@ type PhpSDK {
   pub template: String! = "default"
 
   """
-  Whether a module gets the global client, Dagger\dag(). Unset, a module moved
-  from the built-in PHP runtime, whose code calls dag(), gets it, as does one
-  whose sdk/ already has it; a new module does not.
+  No effect: the published library always defines the global client,
+  Dagger\dag(). Kept so that a dagger.toml that records it still loads.
   """
   pub globalClient: Boolean
 
@@ -87,7 +86,7 @@ type PhpSDK {
   The engine release this SDK generates for. The module's client schema, its
   DAGGER_CLIENT_VERSION and its dang.toml use this one value.
   """
-  let targetEngineVersion: String! = "v1.0.0-beta.31"
+  let targetEngineVersion: String! = "v1.0.0-beta.32"
 
   """
   The oldest engine this SDK runs on. An engine from the floor serves its own
@@ -124,7 +123,7 @@ type PhpSDK {
   identifier-casing cut is refused, as subject's client; see
   checkClientReleases.
   """
-  let modAt(path: String!, ws: Workspace!, name: String!, subject: String! = "", clients: [ModuleSource!] = null, created: Boolean! = false, globalSetting: Boolean = globalClient): Mod! {
+  let modAt(path: String!, ws: Workspace!, name: String!, subject: String! = "", clients: [ModuleSource!] = null, created: Boolean! = false): Mod! {
     checkClientReleases(subject, clients ?? ([] :: [ModuleSource!]!))
     Mod(
       rootPath: path,
@@ -136,7 +135,6 @@ type PhpSDK {
       template: templates.filter { listed => listed.name == selectedTemplate }[0],
       declaresLaterEngine: declaresLaterEngine(ws, path),
       clients: clients,
-      globalClientSetting: globalSetting,
       created: created,
     )
   }
@@ -290,19 +288,7 @@ type PhpSDK {
       normalizePath(path)
     }
 
-    # The engine passes a scope's settings only when it generates the scope itself.
-    let recorded = if (globalClient == null) {
-      # A workspace that installs this module without an [sdks] entry has no
-      # record to read. The engine names no such state, only this error
-      # (dagger/dagger v1.0.0-beta.27 core/schema/workspace_sdk.go
-      # installedSDKSource), and Workspace.sdks lists SDKs by their own name.
-      ws.sdk(name: currentModule.name).scopeSetting(path: "/" + modPath, key: "globalClient") rescue {
-        err: Error => if (err.message.contains("is not installed as an SDK")) { null } else { raise err }
-      }
-    } else {
-      null
-    }
-    modAt(modPath, ws, "", globalSetting: if (recorded == null) { globalClient } else { recorded.asBoolean })
+    modAt(modPath, ws, "")
   }
 
   """

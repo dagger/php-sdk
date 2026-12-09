@@ -2,7 +2,7 @@
 
 `src/`, `scripts/`, `tests/`, `composer.json`, `composer.lock`, `LICENSE`,
 `phpstan-baseline.neon` and `phpunit.xml.dist` come from `sdk/php` in dagger/dagger
-at `v1.0.0-beta.31`, commit `04ffbcb465811ce16f97fcf46357d2bd14b90269`.
+at `v1.0.0-beta.32`, commit `1a5c6d85e7e7eb6382409757a74da0d6b9db3cd3`.
 
 Local changes to the vendored files:
 
