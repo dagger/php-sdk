@@ -165,6 +165,15 @@ entrypoint, and the engine runs a function through it, including its
 [role](#function-roles). Commit `sdk/` and
 `composer.lock`: a module loaded from Git needs them.
 
+> [!WARNING]
+> The entrypoint describes the module as it was when it was generated: its
+> functions, their signatures and roles, and each `#[DefaultPath]`. After
+> changing one of them in the PHP sources, run `dagger generate`. Until then
+> `dagger functions` and `dagger call` use the previous description without a
+> warning: a new function is missing, and a changed default path still reads
+> the old directory. `dagger check` reports the difference through the `stale`
+> check that the engine adds to this module's `generate` generator.
+
 A module on the built-in PHP runtime moves to the entrypoint when it is
 self-contained. This SDK does not have the engine generate a module on that
 runtime. Generation refuses a module that has any of the following and changes
