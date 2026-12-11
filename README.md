@@ -335,11 +335,31 @@ has no `source` key. To move the module:
 2. Remove `source` from `dagger-module.toml`.
 3. Run `dagger generate`.
 
-Moving `dagger-module.toml` into the source directory, and removing `source` from
-it, also moves the module. That changes the module's directory, which
-`dagger.toml` records for the module's scope. This README does not cover updating
-`dagger.toml` after such a move. Moving the files up, as in the steps above, keeps
-the module's directory.
+Those steps keep the module's directory. They do not fit a module directory that
+holds another project's `composer.json` or `src/`, such as the root of a PHP
+library. Move the manifest down instead, which changes the module's directory:
+
+1. Move `dagger-module.toml` into the source directory and remove `source` from
+   it.
+2. In `dagger.toml`, set the module's `source` to that directory and rename the
+   key of the module's scope to the same path. For a source directory `.dagger`:
+
+   ```toml
+   [modules.my-module]
+   source = ".dagger"
+
+   [sdks.php.scopes.".dagger"]
+   is-module = true
+   ```
+
+3. Replace each relative `#[DefaultPath]`. A relative path starts at the module
+   directory, so `#[DefaultPath('.')]` now reads the source directory. A path
+   that starts with `/` starts at the workspace root.
+4. Run `dagger generate`.
+
+Rename the scope before you generate. Generation sets up a module in a scope that
+has none, so a scope left on the old directory gets a second module, written into
+the other project's `composer.json`.
 
 A module whose `include` or `exclude` pattern is refused needs the pattern
 changed. To move the module:
