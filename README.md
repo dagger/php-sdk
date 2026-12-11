@@ -363,9 +363,11 @@ generation changes no files.
 
 The engine reads the entrypoint from the module's files, which `.gitignore` filters.
 Generation appends rules to the module's `.gitignore` and changes no existing rule:
-`!/sdk/` and `!/sdk/**` after any rule other than a `vendor/` rule, and `/vendor/`
-when no rule ignores `vendor/`. An ignore rule in a directory above the module still
-applies. Remove that rule yourself.
+`!/sdk/` and `!/sdk/**` after any rule other than a `vendor/` rule, `/vendor/`
+when no rule ignores `vendor/`, and `!/composer.lock` unless the module's
+`composer.lock` is already visible: a rule above the module, such as the `composer.lock`
+rule of a PHP library, would hide it. Any other ignore rule in a directory above the
+module still applies. Remove that rule yourself.
 
 ### dang.toml
 
