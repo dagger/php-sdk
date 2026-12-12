@@ -26,13 +26,6 @@ final class DaggerObjectWithDaggerFunctions
     #[DaggerFunction]
     public function withCheckVoid(): void {}
 
-    #[Check]
-    #[DaggerFunction]
-    public function withCheckContainer(): Container
-    {
-        return new Container();
-    }
-
     #[DaggerFunction]
     public function returnBool(): bool
     {
@@ -152,13 +145,6 @@ final class DaggerObjectWithDaggerFunctions
                     description: null,
                     arguments: [],
                     returnType: new ValueObject\Type('void'),
-                    withCheck: true,
-                ),
-                new ValueObject\DaggerFunction(
-                    name: 'withCheckContainer',
-                    description: null,
-                    arguments: [],
-                    returnType: new ValueObject\Type(Container::class),
                     withCheck: true,
                 ),
                 new ValueObject\DaggerFunction(
