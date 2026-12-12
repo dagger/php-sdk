@@ -485,7 +485,8 @@ type E2e {
   """
   What counts as this SDK's: the entrypoint path alone does not, so another SDK's
   entrypoint, a custom one, a runtime other than php and a stray dang.toml stay
-  out of generation, which changes nothing for the first three.
+  out of generation, which changes nothing for the first three. A generated
+  module whose sdk/ is missing gets it back.
   """
   pub entrypointOwnershipCheck(ws: Workspace!): Void @check {
     let generated = generatedEntrypoint(ws)
@@ -494,6 +495,10 @@ type E2e {
 
     assert(phpSdk.mod(generated, path: entrypointModulePath, findUp: false).ownsEntrypoint, "the generated entrypoint should be recognized")
     assert(phpSdk.mod(generated, path: entrypointModulePath + "/src").rootPath == entrypointModulePath, "find-up should recognize the generated entrypoint as PHP")
+
+    let withoutSdk = generated.withoutDirectory("/" + entrypointModulePath + "/sdk")
+    assert(generatedEntrypoint(withoutSdk).changes(generated).isEmpty, "a generated module without its sdk/ should get it back as it was")
+    assertNoChange(withoutSdk.withoutFile("/" + entrypointModulePath + "/composer.json"), "a module without its entrypoint or the ./sdk repository")
 
     let foreign = generated.withNewFile("/" + build, "type PythonModuleBuild {}\n")
     assert(phpSdk.mod(foreign, path: entrypointModulePath, findUp: false).ownsEntrypoint == false, "another SDK's entrypoint at the same path should not be recognized")
