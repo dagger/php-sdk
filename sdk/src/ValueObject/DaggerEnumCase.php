@@ -15,6 +15,7 @@ final readonly class DaggerEnumCase
         public string $name,
         public string $value,
         public string $description,
+        public ?string $deprecated = null,
     ) {
     }
 
@@ -32,6 +33,10 @@ final readonly class DaggerEnumCase
                 ?->newInstance()
                 ->description
                 ?? '',
+            deprecated: (current($case
+                ->getAttributes(Attribute\Deprecated::class)) ?: null)
+                ?->newInstance()
+                ?->reason,
         );
     }
 }

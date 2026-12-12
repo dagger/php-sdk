@@ -19,5 +19,6 @@ interface Shape
     public function base(Directory $source): Container;
 
     #[Attribute\DaggerFunction]
+    #[Attribute\Deprecated('Use area instead.')]
     public function label(string $queryBuilder): string;
 }

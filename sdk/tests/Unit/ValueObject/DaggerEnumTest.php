@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Tests\Unit\ValueObject;
 
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\UnsupportedType;
 use Dagger\Tests\Unit\Fixture;
 use Dagger\Tests\Unit\Unsupported;
@@ -74,6 +75,14 @@ class DaggerEnumTest extends TestCase
         self::expectExceptionMessage($expectedMessage);
 
         ValueObject\DaggerEnum::fromReflection(new \ReflectionEnum($enum));
+    }
+
+    #[Test]
+    public function itRejectsADeprecatedEnum(): void
+    {
+        self::expectExceptionObject(Invalid::cannotBeDeprecated(Unsupported\DeprecatedEnum::class, 'an enum', 'its cases'));
+
+        ValueObject\DaggerEnum::fromReflection(new \ReflectionEnum(Unsupported\DeprecatedEnum::class));
     }
 
     #[Test]

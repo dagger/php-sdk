@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Dagger\Tests\Unit\ValueObject;
 
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Tests\Unit\Fixture;
+use Dagger\Tests\Unit\Unsupported;
 use Dagger\ValueObject\DaggerField;
 use Dagger\ValueObject\DaggerFunction;
 use Dagger\ValueObject\DaggerObject;
@@ -70,6 +72,18 @@ class DaggerObjectTest extends TestCase
         $sut = new DaggerObject('', '', $fields, $functions);
     }
 
+
+    #[Test]
+    public function itRejectsADeprecatedInterface(): void
+    {
+        self::expectExceptionObject(Invalid::cannotBeDeprecated(
+            Unsupported\DeprecatedInterface::class,
+            'an interface',
+            'its functions',
+        ));
+
+        DaggerObject::fromReflection(new ReflectionClass(Unsupported\DeprecatedInterface::class));
+    }
 
     #[Test, DataProvider('provideReflectionClasses')]
     public function ItBuildsFromReflectionClass(

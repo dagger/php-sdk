@@ -48,6 +48,27 @@ class DaggerFunctionTest extends TestCase
         DaggerFunction::fromReflection($reflection);
     }
 
+    #[Test]
+    public function itReadsADeprecationWithOrWithoutAReason(): void
+    {
+        $class = new ReflectionClass(new #[DaggerObject] class () {
+            #[\Dagger\Attribute\DaggerFunction]
+            #[\Dagger\Attribute\Deprecated('Use current instead.')]
+            public function old(): string {return '';}
+
+            #[\Dagger\Attribute\DaggerFunction]
+            #[\Dagger\Attribute\Deprecated]
+            public function older(): string {return '';}
+
+            #[\Dagger\Attribute\DaggerFunction]
+            public function current(): string {return '';}
+        });
+
+        self::assertSame('Use current instead.', DaggerFunction::fromReflection($class->getMethod('old'))->deprecated);
+        self::assertSame('', DaggerFunction::fromReflection($class->getMethod('older'))->deprecated);
+        self::assertNull(DaggerFunction::fromReflection($class->getMethod('current'))->deprecated);
+    }
+
     #[Test, DataProvider('provideRoles')]
     public function itLetsARoleRequireAWorkspace(
         string $role,

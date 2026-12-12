@@ -910,6 +910,79 @@ type E2e {
   }
 
   """
+  The fixture module with dagger/dagger built from sdk/ into lib/, in place of
+  the target release's on Packagist, which lacks what the library gained since.
+  """
+  let withLocalLibrary(ws: Workspace!): Workspace! {
+    let version = target.trimPrefix("v")
+    let library = phpSdk.libraries.dist(version, phpSdk.mod(ws, path: entrypointModulePath, findUp: false).clientSchema).directory("dagger")
+    let composer = entrypointModulePath + "/composer.json"
+    let repository = "{\"type\": \"path\", \"url\": \"./lib\", \"options\": {\"versions\": {\"dagger/dagger\": \"" + version + "\"}}}"
+    ws
+      .withDirectory("/" + entrypointModulePath + "/lib", library)
+      .withNewFile("/" + composer, contentsOf(ws, composer).replace("\"repositories\": [", "\"repositories\": [\n    " + repository + ","))
+  }
+
+  """
+  A deprecation reaches the types of the generated entrypoint, with the library
+  from sdk/: on an object and its field, a function and its argument, without a
+  reason too, and an enum member. A function without the attribute stays as it
+  is.
+  """
+  pub entrypointDeprecationCheck(ws: Workspace!): Void @check {
+    let types = deprecationsOf(generatedEntrypoint(withLocalLibrary(ws)).moduleSource("/" + entrypointModulePath).asModule)
+    [
+      "EntrypointAppLegacy deprecated: \"Use EntrypointApp instead.\"",
+      "EntrypointAppLegacy.note deprecated: \"Use greeting instead.\"",
+      "EntrypointApp.hello deprecated: \"Use greet instead.\"",
+      "EntrypointApp.hello(name) deprecated: \"\"",
+      "EntrypointAppLevel.LOWEST deprecated: \"Use Low instead.\"",
+    ].each { line =>
+      assertContains(types, line + "\n", "the module's types should hold " + line + ":\n" + types)
+      null
+    }
+    assertContains(types, "EntrypointApp.greet\n", "a function without the attribute should not be deprecated:\n" + types)
+    null
+  }
+
+  """
+  Each object, field, function, argument and enum member of the module, one per
+  line, with its deprecation reason when it is deprecated.
+  """
+  let deprecationsOf(module: Module!): String! {
+    let selected = module.{{
+      objects.{{ asObject.{{ name, deprecated, fields.{{ name, deprecated }}, functions.{{ name, deprecated, args.{{ name, deprecated }} }} }} }},
+      enums.{{ asEnum.{{ name, members.{{ name, deprecated }} }} }}
+    }}
+    let objects = selected.objects.map { typeDef =>
+      let object = typeDef.asObject
+      if (object == null) {
+        ""
+      } else {
+        let fields = object.fields.map { field => marked(object.name + "." + field.name, field.deprecated) }
+        let functions = object.functions.map { function =>
+          ([marked(object.name + "." + function.name, function.deprecated)]
+            + function.args.map { arg => marked(object.name + "." + function.name + "(" + arg.name + ")", arg.deprecated) }).join("\n")
+        }
+        ([marked(object.name, object.deprecated)] + fields + functions).join("\n")
+      }
+    }
+    let enums = selected.enums.map { typeDef =>
+      let enum = typeDef.asEnum
+      if (enum == null) {
+        ""
+      } else {
+        enum.members.map { member => marked(enum.name + "." + member.name, member.deprecated) }.join("\n")
+      }
+    }
+    (objects + enums).join("\n") + "\n"
+  }
+
+  let marked(name: String!, deprecated: String): String! {
+    if (deprecated == null) { name } else { name + " deprecated: \"" + deprecated + "\"" }
+  }
+
+  """
   What a user does on an engine release: with this SDK installed, dagger
   generate moves the PHP fixture to the generated entrypoint. On the floor the
   module answers a call, and one release below the floor generation is refused.

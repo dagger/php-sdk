@@ -13,5 +13,6 @@ enum Mode: string
     #[Attribute\Doc('As fast as it can.')]
     case Fast = 'fast, really';
 
+    #[Attribute\Deprecated('Use Fast instead.')]
     case Slow = 'slow';
 }

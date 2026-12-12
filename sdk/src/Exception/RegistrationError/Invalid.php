@@ -31,4 +31,21 @@ final class Invalid extends \RuntimeException implements RegistrationError
             Agents must require one non-null LLM, the base they extend, and take no other LLM.
             TEXT);
     }
+
+    public static function deprecatesRequired(string $methodName, string $argName): self
+    {
+        return new self(<<<TEXT
+            '$methodName' deprecates '$argName', which is required.
+            Only an optional argument can be deprecated: one with a default value, a nullable type or #[DefaultPath].
+            To deprecate the field of a promoted property alone, declare the property outside the constructor.
+            TEXT);
+    }
+
+    public static function cannotBeDeprecated(string $name, string $kind, string $instead): self
+    {
+        return new self(<<<TEXT
+            '$name' is deprecated, but the engine cannot deprecate $kind.
+            Deprecate $instead instead.
+            TEXT);
+    }
 }

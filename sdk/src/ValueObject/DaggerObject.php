@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
+use Dagger\Exception\RegistrationError\Invalid;
 
 final readonly class DaggerObject
 {
@@ -29,7 +30,12 @@ final readonly class DaggerObject
         public string $description = '',
         array $fields = [],
         array $functions = [],
+        public ?string $deprecated = null,
     ) {
+        if ($this->deprecated !== null && $this->isInterface()) {
+            throw Invalid::cannotBeDeprecated($this->name, 'an interface', 'its functions');
+        }
+
         $this->ensureUniqueNames($fields, $functions);
 
         $this->daggerFields = array_combine(
@@ -48,6 +54,7 @@ final readonly class DaggerObject
      * - if missing DaggerObject Attribute
      * - if any DaggerFunction parameter type is unsupported
      * - if any DaggerFunction return type is unsupported
+     * @throws Invalid if it is a deprecated interface or one of its DaggerFunctions is invalid
      */
     public static function fromReflection(\ReflectionClass $class): self
     {
@@ -85,7 +92,11 @@ final readonly class DaggerObject
             name: $class->name,
             description: $description,
             fields: $daggerFields,
-            functions: $daggerFunctions
+            functions: $daggerFunctions,
+            deprecated: (current($class
+                ->getAttributes(Attribute\Deprecated::class)) ?: null)
+                ?->newInstance()
+                ?->reason,
         );
     }
 
