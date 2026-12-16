@@ -217,6 +217,28 @@ type E2e {
   }
 
   """
+  A second generation keeps a composer.lock that still satisfies composer.json,
+  where the update would rewrite a dependency's metadata, and updates a lock
+  written for another sdk/composer.json.
+  """
+  pub generateKeepsLockCheck(ws: Workspace!): Void @check {
+    let lockPath = layeringModulePath + "/composer.lock"
+    let generated = generatedEntrypoint(ws, path: layeringModulePath, name: "layering")
+    let lock = contentsOf(generated, lockPath)
+    let described = lock.replace("Eases the creation of beautiful and testable command line interfaces", "An earlier description")
+    assert(described != lock, "the lock should describe symfony/console")
+    let kept = generated.withNewFile("/" + lockPath, described)
+    assert(generatedEntrypoint(kept, path: layeringModulePath, name: "layering").changes(kept).isEmpty, "a second generation changed a lock that satisfies composer.json")
+    let sdkEntry = lock.split("\"name\": \"dagger/module-clients\",")[1] ?? ""
+    let reference = (sdkEntry.split("\"reference\": \"")[1] ?? "").split("\"")[0] ?? ""
+    assert(reference != "", "the lock should hold the reference of dagger/module-clients")
+    let stale = generated.withNewFile("/" + lockPath, lock.replace(reference, "0000000000000000000000000000000000000000"))
+    let updated = contentsOf(generatedEntrypoint(stale, path: layeringModulePath, name: "layering"), lockPath)
+    assert(updated.contains(reference), "a lock written for another sdk/composer.json should be updated")
+    null
+  }
+
+  """
   generateScope on an existing module changes files under the scope only, not
   one module path deeper, and the scope stays the cwd.
 

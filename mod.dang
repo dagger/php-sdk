@@ -505,12 +505,19 @@ type Mod {
     fileExists("composer.json") and contentsOf("composer.json").contains("\"dagger/module-clients\"") == false
   }
 
+  """
+  The update moves every dependency on a branch to its newest commit, so a lock
+  is installed as it is when composer validate finds it fresh and it holds the
+  dist reference Composer derives from sdk/composer.json, for ./sdk without
+  repository options.
+  """
   let composerCommand: [String!]! {
-    if (fileExists("composer.lock")) {
-      ["composer", "update", "--with-all-dependencies", "--minimal-changes", "dagger/module-clients", "dagger/dagger", "dagger/clients-core"]
-    } else {
-      ["composer", "install"]
+    if (fileExists("composer.lock") == false) {
+      return ["composer", "install"]
     }
+    let update = "composer update --with-all-dependencies --minimal-changes dagger/module-clients dagger/dagger dagger/clients-core"
+    let reference = "php -r 'echo sha1(file_get_contents(\"sdk/composer.json\") . serialize([\"relative\" => true]));'"
+    ["sh", "-c", "if composer validate --no-check-publish > /dev/null 2>&1 && grep -q \"$(" + reference + ")\" composer.lock; then composer install; else " + update + "; fi"]
   }
 
   let buildDang: String! {
