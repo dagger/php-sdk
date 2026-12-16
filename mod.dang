@@ -505,8 +505,17 @@ type Mod {
     fileExists("composer.json") and contentsOf("composer.json").contains("\"dagger/module-clients\"") == false
   }
 
+  """
+  Whether the module has a composer.lock that .gitignore keeps, as the container
+  gets it.
+  """
+  let lockKept: Boolean! {
+    let lock = modulePath("composer.lock")
+    fileExists("composer.lock") and ws.directory("/", include: [lock], gitignore: true).exists(lock)
+  }
+
   let composerCommand: [String!]! {
-    if (fileExists("composer.lock")) {
+    if (lockKept) {
       ["composer", "update", "--with-all-dependencies", "--minimal-changes", "dagger/module-clients", "dagger/dagger", "dagger/clients-core"]
     } else {
       ["composer", "install"]
@@ -590,9 +599,9 @@ type Mod {
   Any rule can match a file under sdk/, such as /sdk/generated/ or bin/, so unless
   only vendor rules follow a re-inclusion of both sdk/ and its contents, it is
   appended again: Git cannot re-include a file while its parent stays excluded. A
-  later rule overrides an earlier one, so the user's rules stay as they are. Only
-  this file is read: an ignore rule above the module still applies, as the README
-  says.
+  later rule overrides an earlier one, so the user's rules stay as they are. The
+  same goes for the module's composer.lock, which a rule above the module, such
+  as the composer.lock of a PHP library, hides from the engine.
   """
   let withGitVisibility(target: Workspace!): Workspace! {
     let existing = if (fileExists(".gitignore")) { contentsOf(".gitignore") } else { "" }
@@ -607,9 +616,11 @@ type Mod {
         rules + [line]
       }
     }
-    let sdkMayBeHidden = rulesAfterInclusion.filter { line => vendorRules.contains(line) == false }.length > 0
+    let lockRule = "!/composer.lock"
+    let sdkMayBeHidden = rulesAfterInclusion.filter { line => vendorRules.contains(line) == false and line != lockRule }.length > 0
     let vendorIgnored = lines.filter { line => vendorRules.contains(line) }.length > 0
-    let added = (if (vendorIgnored) { "" } else { "/vendor/\n" }) + (if (sdkMayBeHidden) { "!/sdk/\n!/sdk/**\n" } else { "" })
+    let lockRuled = lines.contains(lockRule)
+    let added = (if (vendorIgnored) { "" } else { "/vendor/\n" }) + (if (sdkMayBeHidden) { "!/sdk/\n!/sdk/**\n" } else { "" }) + (if (lockKept or lockRuled) { "" } else { lockRule + "\n" })
     if (added == "") {
       target
     } else {

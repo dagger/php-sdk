@@ -584,6 +584,8 @@ type E2e {
     assertContains(rules, "!/sdk/\n!/sdk/**\n", "sdk/ should be visible to Git")
     assertNoChange(visible, "a module with its ignore rules")
     assertContains(contentsOf(migrated, entrypointModulePath + "/.gitignore"), "/vendor/", "vendor/ should be ignored")
+    assertContains(rules, "!/composer.lock\n", "a lock that a rule above the module may hide should be re-included")
+    assert(rules.split("!/composer.lock\n").length == 2, "the composer.lock rule should be added once: " + rules)
 
     # findUp reads a host workspace from the host, so the marker needs a workspace
     # made of the directory that holds it.
