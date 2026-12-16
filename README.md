@@ -438,7 +438,8 @@ Dagger. Its clients generate the same way, against the same core schema as a
 module's, without workspace fields such as `currentWorkspace`. Generation also adds
 the path repository `./sdk` and the requirements of the three packages to its
 `composer.json` with Composer's own commands, which keep the other keys but may
-reformat the file, then updates `composer.lock`. When the last client is removed,
+reformat the file. It updates `composer.lock` when the lock no longer matches
+`composer.json` or `sdk/composer.json`. When the last client is removed,
 generation keeps the Composer wiring and regenerates `sdk/` without clients. A
 program with no clients and no `sdk/` from this SDK is left unchanged. A program
 loads a local client's module by its path from the root of the workspace it runs
