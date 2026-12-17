@@ -239,6 +239,25 @@ type E2e {
   }
 
   """
+  A module generated for an earlier release requires the published libraries at
+  that release, beside the module clients. Generation moves both to the target.
+  """
+  pub generateMovesLibraryPinsCheck(ws: Workspace!): Void @check {
+    let composerPath = entrypointModulePath + "/composer.json"
+    let generated = generatedEntrypoint(ws)
+    let version = target.trimPrefix("v")
+    let composer = contentsOf(generated, composerPath)
+    let earlier = composer.replace("\"" + version + "\"", "\"1.0.0-beta.32\"")
+    assert(earlier != composer, "the module should require the published libraries at the target: " + composer)
+    let upgraded = contentsOf(generatedEntrypoint(generated.withNewFile("/" + composerPath, earlier)), composerPath)
+    ["dagger/dagger", "dagger/clients-core"].each { name =>
+      assertContains(upgraded, "\"" + name + "\": \"" + version + "\"", "generation should move " + name + " to the target")
+      null
+    }
+    null
+  }
+
+  """
   generateScope on an existing module changes files under the scope only, not
   one module path deeper, and the scope stays the cwd.
 

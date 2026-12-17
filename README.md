@@ -216,7 +216,10 @@ Composer's own commands, as it does for a PHP program. [Module
 clients](#module-clients) describes that wiring. These commands keep the other
 keys but may reformat the file. They replace a `dagger/dagger` requirement that
 the module already has. A module that already requires `dagger/module-clients`
-keeps its `composer.json` unchanged.
+keeps its `composer.json`, except a requirement under `require` of
+`dagger/dagger` or `dagger/clients-core` at any constraint other than the target
+version, such as one written for an earlier release. Generation moves that
+requirement to the target with `composer require`, whatever its constraint.
 
 A Composer path repository or autoload directory outside the module, such as `../lib`,
 moves with the module. Generation lists each such directory in the manifest's
