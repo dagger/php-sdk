@@ -201,6 +201,9 @@ type E2e {
     assertNotContains(moduleClass, "dag()", "the default template should not use the global client")
     assert(generated.directory("sdk").exists("src") == false, "a new module should get the library from Packagist, not in sdk/")
     let lock = generated.file("composer.lock").contents
+    assertContains(generated.file("composer.json").contents, "\"prefer-stable\": true", "a new module should prefer stable versions")
+    let developments = lock.replaceMatches("\"version\": \"[^\"]*dev[^\"]*\"", "@@").split("@@").length - 1
+    assert(developments == 1, "only dagger/module-clients should resolve to a development version")
     ["dagger/dagger", "dagger/clients-core"].each { name =>
       assert(lock.containsMatch(Regexp("\"name\": \"" + name + "\",\\s*\"version\": \"" + target + "\",\\s*\"source\": \\{\\s*\"type\": \"git\",\\s*\"url\": \"https://github.com/")), "the lock should install " + name + " from Packagist at the target: " + lock)
       null
