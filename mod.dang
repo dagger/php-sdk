@@ -224,15 +224,21 @@ type Mod {
   Whether the manifest names the entrypoint this SDK writes, and the entrypoint
   is one this SDK wrote. Other SDKs write to the same path, so the path alone
   does not tell.
+  A missing entrypoint is this SDK's when composer.json installs from ./sdk.
   """
   pub ownsEntrypoint: Boolean! {
-    if (hasEntrypoint == false or fileExists(entrypointPath + "/build.dang") == false) {
+    if (hasEntrypoint == false) {
       false
     } else {
       let entrypoint = manifest.field(["entrypoint"])
+      let build = entrypointPath + "/build.dang"
       stringField(entrypoint, "kind") == "dang" and
         stringField(entrypoint, "source").trimPrefix("./").trimSuffix("/") == entrypointPath and
-        contentsOf(entrypointPath + "/build.dang").contains("type PhpModuleBuild")
+        (if (fileExists(entrypointPath)) {
+          fileExists(build) and contentsOf(build).contains("type PhpModuleBuild")
+        } else {
+          fileExists("composer.json") and usesSdkRepository
+        })
     }
   }
 
