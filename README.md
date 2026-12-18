@@ -223,15 +223,14 @@ requirement to the target with `composer require`, whatever its constraint.
 
 A Composer path repository or autoload directory outside the module, such as `../lib`,
 moves with the module. Generation lists each such directory in the manifest's
-`include`, so the engine loads it with the module. The engine loads a local
+`include`, and the generated entrypoint returns it from its `sources` member, so
+the engine loads it with the module. The engine loads a local
 module's files from its Git repository, so the directory must be inside that
 repository. Run `dagger generate` again after you change those paths.
 
-The engine loads such a directory as it loads any `include` path: for a local
-module, every file its `.gitignore` rules keep, `vendor/` and a nested `.git`
-included unless a rule ignores them; for a Git module, every committed file.
-Ignore `vendor/` in that directory's `.gitignore` to keep it out of the module's
-context. The build installs the module's dependencies itself and does not read it.
+`sources` returns such a directory without its `vendor/` and any `.git`: for a
+local module, every other file its `.gitignore` rules keep; for a Git module,
+every other committed file. The build installs the module's dependencies itself.
 
 Generation fails for such a path in the cases below. A failed generation applies
 none of its changes.

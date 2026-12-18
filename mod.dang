@@ -305,7 +305,21 @@ type Mod {
   The sdk/ that generation writes, without the dang.toml withConfig adds.
   """
   let generatedSdk: Directory! {
-    describing.directory("sdk").withDirectory("entrypoint", describing.directory("/dagger/entrypoint").withNewFile("build.dang", buildDang))
+    let entrypoint = describing.directory("/dagger/entrypoint")
+    describing.directory("sdk").withDirectory("entrypoint", entrypoint.withNewFile("build.dang", buildDang).withNewFile("main.dang", withOutsideSources(entrypoint.file("main.dang").contents)))
+  }
+
+  """
+  The generated main.dang, whose sources member also returns the directories
+  outside the module that the build installs from. An engine from
+  dagger/dagger#15545 ignores the manifest's include and reads only sources.
+  """
+  let withOutsideSources(main: String!): String! {
+    let own = "directory.withDirectory(workspace.cwd, workspace.directory(\".\", exclude: [\"**/.git\", \"vendor\"], gitignore: true))"
+    let outside = outsideDirectories.map { path =>
+      "\n      .withDirectory(workspace.cwd + " + JSON.encode("/" + path) + ", workspace.directory(" + JSON.encode(path) + ", exclude: [\"**/.git\", \"vendor\"], gitignore: true))"
+    }
+    main.replace(own, own + outside.join(""))
   }
 
   """
