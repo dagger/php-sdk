@@ -1048,9 +1048,9 @@ type E2e {
     assertContains(call(local, ["call", "nothing", "--json"]), "[]", "an empty list should stay a list")
     assertContains(call(local, ["call", "entries", "--dir", "./src"]), "EntrypointApp.php", "a Directory ID should load")
     local.withExec(["dagger", "-m", ".", "check", "self-check"], experimentalPrivilegedNesting: true).sync
-    assertContains(call(local, ["generate", "-l"]), "self-generate", "the generator should be listed")
-    assertContains(call(local, ["start", "-l"]), "self-up", "the up function should be listed")
-    assertContains(call(local, ["agent", "-l"]), "self-agent", "the agent should be listed")
+    assertContains(call(local, ["generate", "-l"]), "EntrypointApp.selfGenerate", "the generator should be listed")
+    assertContains(call(local, ["start", "-l"]), "EntrypointApp.selfUp", "the up function should be listed")
+    assertContains(call(local, ["agent", "-l"]), "EntrypointApp.selfAgent", "the agent should be listed")
 
     let failure = local
       .withExec(["dagger", "-m", ".", "call", "fail"], experimentalPrivilegedNesting: true, expect: ReturnType.FAILURE)
