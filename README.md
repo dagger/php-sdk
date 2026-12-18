@@ -99,19 +99,23 @@ optional when it has a default value, a nullable type or `#[DefaultPath]`; other
 
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
-| `#[Check]` | `dagger check` | `Container` or `void` | `Workspace` only | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |
+| `#[Check]` | `dagger check` | `void` | `Workspace` only | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |
 | `#[Generate]` | `dagger generate` | non-null `Changeset` | `Workspace` only | [`v0.19.11`](https://github.com/dagger/dagger/blob/v0.19.11/core/schema/module.go) |
 | `#[Up]` | `dagger start`, alias `dagger up` | non-null `Service` | `Workspace` only | [`v0.20.4`](https://github.com/dagger/dagger/blob/v0.20.4/core/schema/module.go) |
 | `#[Agent]` | `dagger agent` | non-null `LLM` | exactly one required `LLM`; any other required argument is `Workspace` or `Agent` | [`v1.0.0-beta.10`](https://github.com/dagger/dagger/blob/v1.0.0-beta.10/core/schema/module.go) |
 
 The [engine floor](#engine-requirement), `v1.0.0-beta.27`, has all four APIs and commands.
 
+Generation refuses a `#[Check]` function that returns anything but `void`, such as
+a `Container`: the engine would refuse to load the module with `check
+<Object>.<function> must return Void`. Run the container with `sync()` instead.
+
 Inside a `#[DaggerObject]` class, with the attributes from `Dagger\Attribute`:
 ```php
 #[DaggerFunction, Check]
-public function lint(): Container
+public function lint(): void
 {
-    return core()->container()->from('php:8.4-cli')->withExec(['php', '--version']);
+    core()->container()->from('php:8.4-cli')->withExec(['php', '--version'])->sync();
 }
 
 #[DaggerFunction, Generate]
