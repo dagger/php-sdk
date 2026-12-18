@@ -274,7 +274,7 @@ type Mod {
     let locked = withoutSdk
       .withDirectory(modulePath("sdk"), generatedSdk)
       .withNewFile(modulePath("composer.lock"), describing.file("composer.lock").contents, permissions: 420)
-    let written = if (wiresSdkRepository) { locked.withNewFile(modulePath("composer.json"), describing.file("composer.json").contents, permissions: 420) } else { locked }
+    let written = if (wiresSdkRepository or movedPins.length > 0) { locked.withNewFile(modulePath("composer.json"), describing.file("composer.json").contents, permissions: 420) } else { locked }
     withGitVisibility(withManifest(withConfig(written)))
   }
 
@@ -286,6 +286,10 @@ type Mod {
     let sdk = sdkTree
     let installed = if (wiresSdkRepository) {
       withSdkPackage(sourceWithSdk(sdk))
+    } else if (movedPins.length > 0) {
+      sourceWithSdk(sdk)
+        .withExec(["composer", "require", "--no-update"] + movedPins.map { name => name + ":" + libraryRequirement })
+        .withExec(composerCommand)
     } else {
       sourceWithSdk(sdk).withExec(composerCommand)
     }
@@ -301,7 +305,21 @@ type Mod {
   The sdk/ that generation writes, without the dang.toml withConfig adds.
   """
   let generatedSdk: Directory! {
-    describing.directory("sdk").withDirectory("entrypoint", describing.directory("/dagger/entrypoint").withNewFile("build.dang", buildDang))
+    let entrypoint = describing.directory("/dagger/entrypoint")
+    describing.directory("sdk").withDirectory("entrypoint", entrypoint.withNewFile("build.dang", buildDang).withNewFile("main.dang", withOutsideSources(entrypoint.file("main.dang").contents)))
+  }
+
+  """
+  The generated main.dang, whose sources member also returns the directories
+  outside the module that the build installs from. An engine from
+  dagger/dagger#15545 ignores the manifest's include and reads only sources.
+  """
+  let withOutsideSources(main: String!): String! {
+    let own = "directory.withDirectory(workspace.cwd, workspace.directory(\".\", exclude: [\"**/.git\", \"vendor\"], gitignore: true))"
+    let outside = outsideDirectories.map { path =>
+      "\n      .withDirectory(workspace.cwd + " + JSON.encode("/" + path) + ", workspace.directory(" + JSON.encode(path) + ", exclude: [\"**/.git\", \"vendor\"], gitignore: true))"
+    }
+    main.replace(own, own + outside.join(""))
   }
 
   """
@@ -503,6 +521,24 @@ type Mod {
   """
   let wiresSdkRepository: Boolean! {
     fileExists("composer.json") and contentsOf("composer.json").contains("\"dagger/module-clients\"") == false
+  }
+
+  """
+  The published libraries that the module's composer.json requires at another
+  constraint than libraryRequirement, which the module clients require. A module
+  wired for an earlier release pins them to that release.
+  """
+  let movedPins: [String!]! {
+    if (fileExists("composer.json") == false) {
+      return []
+    }
+    let composer = parsedJson(contentsOf("composer.json"))
+    ["dagger/dagger", "dagger/clients-core"].filter { name =>
+      let constraint = composer.field(["require", name]).asString rescue {
+        err: Error => libraryRequirement
+      }
+      constraint != libraryRequirement
+    }
   }
 
   """

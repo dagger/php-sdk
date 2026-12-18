@@ -17,7 +17,7 @@ type E2e {
   let clientCallerPath: String! = fixtureRoot + "/client-target/caller"
   let programPath: String! = fixtureRoot + "/client-target/program"
   let interfacesPath: String! = fixtureRoot + "/interfaces"
-  let target: String! = "v1.0.0-beta.32"
+  let target: String! = "v1.0.0-beta.33"
   let floor: String! = "v1.0.0-beta.27"
   let entrypointConfigPath: String! = entrypointModulePath + "/sdk/entrypoint/dang.toml"
 
@@ -192,8 +192,8 @@ type E2e {
     assertNotContains(manifest, "[runtime]", "a new module should not keep the php runtime")
     assertContains(
       generated.file("sdk/entrypoint/dang.toml").contents,
-      "dagger = \"v1.0.0-beta.32\"",
-      "the entrypoint should declare v1.0.0-beta.32, past the identifier-casing cut",
+      "dagger = \"v1.0.0-beta.33\"",
+      "the entrypoint should declare v1.0.0-beta.33, past the identifier-casing cut",
     )
     assertContains(generated.file("sdk/LICENSE").contents, "Apache License", "the generated SDK should keep its own license")
     let moduleClass = generated.file("src/Layering.php").contents
@@ -235,6 +235,25 @@ type E2e {
     let stale = generated.withNewFile("/" + lockPath, lock.replace(reference, "0000000000000000000000000000000000000000"))
     let updated = contentsOf(generatedEntrypoint(stale, path: layeringModulePath, name: "layering"), lockPath)
     assert(updated.contains(reference), "a lock written for another sdk/composer.json should be updated")
+    null
+  }
+
+  """
+  A module generated for an earlier release requires the published libraries at
+  that release, beside the module clients. Generation moves both to the target.
+  """
+  pub generateMovesLibraryPinsCheck(ws: Workspace!): Void @check {
+    let composerPath = entrypointModulePath + "/composer.json"
+    let generated = generatedEntrypoint(ws)
+    let version = target.trimPrefix("v")
+    let composer = contentsOf(generated, composerPath)
+    let earlier = composer.replace("\"" + version + "\"", "\"1.0.0-beta.32\"")
+    assert(earlier != composer, "the module should require the published libraries at the target: " + composer)
+    let upgraded = contentsOf(generatedEntrypoint(generated.withNewFile("/" + composerPath, earlier)), composerPath)
+    ["dagger/dagger", "dagger/clients-core"].each { name =>
+      assertContains(upgraded, "\"" + name + "\": \"" + version + "\"", "generation should move " + name + " to the target")
+      null
+    }
     null
   }
 
@@ -365,7 +384,7 @@ type E2e {
     let itself = generationError(onTarget, clients: [lister, onTarget.moduleSource("/" + entrypointModulePath)])
     assertContains(itself, "declares itself as the client entrypoint-app", "a client of the scope's own module should be refused")
     let renamed = local
-      .withNewFile("/" + clientTargetPath + "/dagger-module.toml", "name = \"FileLister\"\nengineVersion = \"v1.0.0-beta.32\"\n\n[runtime]\n  source = \"dang\"\n")
+      .withNewFile("/" + clientTargetPath + "/dagger-module.toml", "name = \"FileLister\"\nengineVersion = \"v1.0.0-beta.33\"\n\n[runtime]\n  source = \"dang\"\n")
       .moduleSource("/" + clientTargetPath)
     assertContains(generationError(local, clients: [lister, renamed]), "has the clients file-lister and FileLister, which generate into one PHP namespace", "clients whose namespaces differ only in case should be refused")
     let acrossCut = local
@@ -628,7 +647,7 @@ type E2e {
     assertMoveRefused(
       ws.withNewFile("/" + manifest, several),
       "a module with several reasons",
-      "it has dependencies, and a direct generation does not know the clients of its scope, which provide them: run dagger generate; its engineVersion is later than v1.0.0-beta.32; it sets disableDefaultFunctionCaching; its source is php. See",
+      "it has dependencies, and a direct generation does not know the clients of its scope, which provide them: run dagger generate; its engineVersion is later than v1.0.0-beta.33; it sets disableDefaultFunctionCaching; its source is php. See",
     )
     let filtered = "include = [\"src\", \"composer.json\", \"!src/tmp\"]\nexclude = [\"notes\"]\n" + kept
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, filtered)), "a module with include and exclude patterns should be eligible")
@@ -665,7 +684,7 @@ type E2e {
     assertContains(generationError(ws.withoutFile("/" + composer), phpSdk(template: "missing")), "unknown init template: missing", "a module seeded from an unknown template")
     let initialized = generatedEntrypoint(ws.withoutFile("/" + manifest))
     assertNotContains(contentsOf(initialized, composer), "\"authors\"", "a new module should keep its composer.json, not get the template's")
-    assertMoveRefused(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", "v1.1.0")), "a module on an engine later than the target", "its engineVersion is later than v1.0.0-beta.32")
+    assertMoveRefused(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", "v1.1.0")), "a module on an engine later than the target", "its engineVersion is later than v1.0.0-beta.33")
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", target))), "a module on the target engine should be eligible")
     assertMoveRefused(ws.withNewFile("/" + manifest, "disableDefaultFunctionCaching = true\n" + kept), "a module without default function caching", "it sets disableDefaultFunctionCaching")
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, "disableDefaultFunctionCaching = false\n" + kept)), "a module with default function caching should be eligible")
@@ -835,22 +854,10 @@ type E2e {
   """
   The generated entrypoint answers calls from a local and from a Git source:
   constructor, state, enums, nested and empty lists, IDs, omitted values,
-  one function per role, and an error that keeps its message. A module that
-  excludes files does not see them.
+  one function per role, and an error that keeps its message.
   """
   pub generatedEntrypointCallCheck(ws: Workspace!): Void @check {
     assertCalls(generatedEntrypoint(ws).directory("/" + entrypointModulePath))
-
-    let manifest = entrypointModulePath + "/dagger-module.toml"
-    let excluding = ws
-      .withNewFile("/" + manifest, "exclude = [\"notes\"]\n" + contentsOf(ws, manifest))
-      .withNewFile("/" + entrypointModulePath + "/notes/hidden.txt", "hidden\n")
-    let filtered = callClient
-      .withDirectory("/work/app", generatedEntrypoint(excluding).directory("/" + entrypointModulePath))
-      .withWorkdir("/work/app")
-      .withExec(["git", "init", "--quiet"])
-    assertContains(call(filtered, ["call", "has-file", "--path", "notes/hidden.txt"]), "false", "an excluded file should not reach the module")
-    assertContains(call(filtered, ["call", "has-file", "--path", "composer.json"]), "true", "a file the patterns keep should reach the module")
 
     assertTemplateCalls(
       phpSdk.generateScope(ws.withWorkdir(layeringModulePath), isModule: true, name: "layering", clients: [])
@@ -927,7 +934,7 @@ type E2e {
       let kept = generatedEntrypoint(retained, path: outsideModulePath, name: "outside-app")
       let keptManifest = contentsOf(kept, manifest)
       assertContains(keptManifest, "[runtime]", "a runtime named beside the entrypoint should be kept")
-      assertContains(keptManifest, "engineVersion = \"v1.0.0-beta.32\"", "a runtime named beside the entrypoint should keep its engineVersion")
+      assertContains(keptManifest, "engineVersion = \"v1.0.0-beta.33\"", "a runtime named beside the entrypoint should keep its engineVersion")
       assert(keptManifest.containsMatch("\"\\.\\.\"[^\\]]*\"!notes\""), "include should list an ancestor Composer directory before the exclusions of " + patterns + ": " + keptManifest)
       assert(
         generatedEntrypoint(kept, path: outsideModulePath, name: "outside-app").changes(kept).isEmpty,
@@ -1029,9 +1036,9 @@ type E2e {
     assertContains(call(local, ["call", "nothing", "--json"]), "[]", "an empty list should stay a list")
     assertContains(call(local, ["call", "entries", "--dir", "./src"]), "EntrypointApp.php", "a Directory ID should load")
     local.withExec(["dagger", "-m", ".", "check", "self-check"], experimentalPrivilegedNesting: true).sync
-    assertContains(call(local, ["generate", "-l"]), "self-generate", "the generator should be listed")
-    assertContains(call(local, ["start", "-l"]), "self-up", "the up function should be listed")
-    assertContains(call(local, ["agent", "-l"]), "self-agent", "the agent should be listed")
+    assertContains(call(local, ["generate", "-l"]), "EntrypointApp.selfGenerate", "the generator should be listed")
+    assertContains(call(local, ["start", "-l"]), "EntrypointApp.selfUp", "the up function should be listed")
+    assertContains(call(local, ["agent", "-l"]), "EntrypointApp.selfAgent", "the agent should be listed")
 
     let failure = local
       .withExec(["dagger", "-m", ".", "call", "fail"], experimentalPrivilegedNesting: true, expect: ReturnType.FAILURE)

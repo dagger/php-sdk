@@ -15,12 +15,12 @@ The PHP library and codegen live under [`sdk/`](./sdk), vendored from
 dagger/dagger; [`sdk/VENDOR.md`](./sdk/VENDOR.md) records the commit.
 
 A module or a PHP program installs the library, `dagger/dagger`, and the core
-client, `dagger/clients-core`, from Packagist at the target, `v1.0.0-beta.32`.
+client, `dagger/clients-core`, from Packagist at the target, `v1.0.0-beta.33`.
 `sdk/` holds the module clients, `dagger/module-clients`, with `bin/dagger-module`
 and the entrypoint. A template module requires only the module clients and relies
 on `minimum-stability: dev`. `bin/dagger-module` and the client codegen come from
 this SDK: they match the library of a release only while this SDK is at the
-php-sdk commit that release built it from, `v1.4.1` for `v1.0.0-beta.32`.
+php-sdk commit that release built it from, `a838b9a` for `v1.0.0-beta.33`.
 
 ## PHP version
 
@@ -32,7 +32,7 @@ needs PHP 8.3 or later. Modules do not need the dev tooling, so their floor stay
 ## Engine requirement
 
 This module needs an engine from `v1.0.0-beta.27`, the floor. It generates
-modules for `v1.0.0-beta.32`, the target. An engine from the floor to the target
+modules for `v1.0.0-beta.33`, the target. An engine from the floor to the target
 serves its own API view to a module generated for the target. On an engine below
 the floor, `dagger generate` and `dagger module init` stop with a message that
 names the engine: upgrade the engine to generate. The engine resolves its built-in
@@ -183,7 +183,7 @@ so it is reported once the other reasons are fixed. Each reason comes with its f
   client add`.
 - `disableDefaultFunctionCaching = true`: remove it. The generated entrypoint
   caches every function by default, and no PHP attribute sets a cache policy.
-- an `engineVersion` later than `v1.0.0-beta.32`: set it to `v1.0.0-beta.32` or
+- an `engineVersion` later than `v1.0.0-beta.33`: set it to `v1.0.0-beta.33` or
   lower.
 - a `source` other than the module directory: move the module; see
   [Migrate from the built-in PHP runtime](#migrate-from-the-built-in-php-runtime).
@@ -216,19 +216,21 @@ Composer's own commands, as it does for a PHP program. [Module
 clients](#module-clients) describes that wiring. These commands keep the other
 keys but may reformat the file. They replace a `dagger/dagger` requirement that
 the module already has. A module that already requires `dagger/module-clients`
-keeps its `composer.json` unchanged.
+keeps its `composer.json`, except a requirement under `require` of
+`dagger/dagger` or `dagger/clients-core` at any constraint other than the target
+version, such as one written for an earlier release. Generation moves that
+requirement to the target with `composer require`, whatever its constraint.
 
 A Composer path repository or autoload directory outside the module, such as `../lib`,
 moves with the module. Generation lists each such directory in the manifest's
-`include`, so the engine loads it with the module. The engine loads a local
+`include`, and the generated entrypoint returns it from its `sources` member, so
+the engine loads it with the module. The engine loads a local
 module's files from its Git repository, so the directory must be inside that
 repository. Run `dagger generate` again after you change those paths.
 
-The engine loads such a directory as it loads any `include` path: for a local
-module, every file its `.gitignore` rules keep, `vendor/` and a nested `.git`
-included unless a rule ignores them; for a Git module, every committed file.
-Ignore `vendor/` in that directory's `.gitignore` to keep it out of the module's
-context. The build installs the module's dependencies itself and does not read it.
+`sources` returns such a directory without its `vendor/` and any `.git`: for a
+local module, every other file its `.gitignore` rules keep; for a Git module,
+every other committed file. The build installs the module's dependencies itself.
 
 Generation fails for such a path in the cases below. A failed generation applies
 none of its changes.
@@ -238,12 +240,15 @@ none of its changes.
 - The path goes through a symlink.
 
 A module with `include` or `exclude` patterns inside the module also moves to the
-entrypoint. The engine always loads the module directory, so a plain pattern
-changes nothing. An `exclude` entry, or an `include` pattern that starts with `!`,
-drops files: the engine leaves them out of the module. The migrated manifest keeps the
-patterns in `include`, with each `exclude` entry as a `!` pattern. Every generation
-reads them again, so editing `include` and running `dagger generate` updates the
-build.
+entrypoint. From dagger/dagger v1.0.0-beta.33, the engine ignores `include` and
+`exclude` in a version 2 manifest for the module's own files. It loads every file
+of the module directory that `.gitignore` keeps, so an `exclude` entry or an
+`include` pattern that starts with `!` no longer drops a file. Ignore such a file in
+`.gitignore`, or move it out of the module. The migrated manifest keeps the
+patterns in `include`, with each `exclude` entry as a `!` pattern. Generation reads
+the directories outside the module from them, and the generated entrypoint returns
+those directories from its `sources` member. Every generation reads them again, so
+editing `include` and running `dagger generate` updates the build.
 
 A plain `include` directory outside the module, such as `../data`, moves with the
 module, as a Composer path outside it does. Generation lists the Composer
@@ -348,8 +353,8 @@ changed. To move the module:
    `../lib` for `../lib/*.php`. The module then loads every file of that
    directory, not only the files the glob matched.
 2. Remove an exclusion outside the module.
-3. Check which files each exclusion matches. The engine leaves every one of them
-   out of the module.
+3. Ignore in `.gitignore` the files an exclusion inside the module should keep out.
+   The engine loads every other file of the module directory.
 4. Remove a plain `include` pattern that follows an exclusion, unless it names a
    directory beside the module.
 5. Run `dagger generate`.
@@ -370,7 +375,7 @@ applies. Remove that rule yourself.
 ### dang.toml
 
 The SDK manages the Dagger version in `sdk/entrypoint/dang.toml`, and sets it to the
-version the module's client is generated against, `v1.0.0-beta.32`. Generation
+version the module's client is generated against, `v1.0.0-beta.33`. Generation
 replaces `dagger = true` or an older version on the `Dagger` import, requires
 `dang = "2.1"`, and keeps every other setting. Comments and formatting are lost, and
 keys are written in alphabetical order.
@@ -461,8 +466,8 @@ Generation fails, and applies none of its changes, in these cases:
 - A client module declares a release before the identifier-casing cut at
   `v1.0.0-beta.26`. The engine names the client module by the rules of the release
   it declares, whatever the API view of the session that calls it, and its client
-  uses the names of `v1.0.0-beta.32`. Set the client module's `engineVersion` to
-  `v1.0.0-beta.32`.
+  uses the names of `v1.0.0-beta.33`. Set the client module's `engineVersion` to
+  `v1.0.0-beta.33`.
 - A module function takes or returns a client's type. The message is in the
   generation's log; the error itself carries only the exit code.
 - A client module adds a field to a core type other than `Query`.
