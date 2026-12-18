@@ -240,12 +240,15 @@ none of its changes.
 - The path goes through a symlink.
 
 A module with `include` or `exclude` patterns inside the module also moves to the
-entrypoint. The engine always loads the module directory, so a plain pattern
-changes nothing. An `exclude` entry, or an `include` pattern that starts with `!`,
-drops files: the engine leaves them out of the module. The migrated manifest keeps the
-patterns in `include`, with each `exclude` entry as a `!` pattern. Every generation
-reads them again, so editing `include` and running `dagger generate` updates the
-build.
+entrypoint. From dagger/dagger v1.0.0-beta.33, the engine ignores `include` and
+`exclude` in a version 2 manifest for the module's own files. It loads every file
+of the module directory that `.gitignore` keeps, so an `exclude` entry or an
+`include` pattern that starts with `!` no longer drops a file. Ignore such a file in
+`.gitignore`, or move it out of the module. The migrated manifest keeps the
+patterns in `include`, with each `exclude` entry as a `!` pattern. Generation reads
+the directories outside the module from them, and the generated entrypoint returns
+those directories from its `sources` member. Every generation reads them again, so
+editing `include` and running `dagger generate` updates the build.
 
 A plain `include` directory outside the module, such as `../data`, moves with the
 module, as a Composer path outside it does. Generation lists the Composer
@@ -350,8 +353,8 @@ changed. To move the module:
    `../lib` for `../lib/*.php`. The module then loads every file of that
    directory, not only the files the glob matched.
 2. Remove an exclusion outside the module.
-3. Check which files each exclusion matches. The engine leaves every one of them
-   out of the module.
+3. Ignore in `.gitignore` the files an exclusion inside the module should keep out.
+   The engine loads every other file of the module directory.
 4. Remove a plain `include` pattern that follows an exclusion, unless it names a
    directory beside the module.
 5. Run `dagger generate`.

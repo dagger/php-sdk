@@ -854,22 +854,10 @@ type E2e {
   """
   The generated entrypoint answers calls from a local and from a Git source:
   constructor, state, enums, nested and empty lists, IDs, omitted values,
-  one function per role, and an error that keeps its message. A module that
-  excludes files does not see them.
+  one function per role, and an error that keeps its message.
   """
   pub generatedEntrypointCallCheck(ws: Workspace!): Void @check {
     assertCalls(generatedEntrypoint(ws).directory("/" + entrypointModulePath))
-
-    let manifest = entrypointModulePath + "/dagger-module.toml"
-    let excluding = ws
-      .withNewFile("/" + manifest, "exclude = [\"notes\"]\n" + contentsOf(ws, manifest))
-      .withNewFile("/" + entrypointModulePath + "/notes/hidden.txt", "hidden\n")
-    let filtered = callClient
-      .withDirectory("/work/app", generatedEntrypoint(excluding).directory("/" + entrypointModulePath))
-      .withWorkdir("/work/app")
-      .withExec(["git", "init", "--quiet"])
-    assertContains(call(filtered, ["call", "has-file", "--path", "notes/hidden.txt"]), "false", "an excluded file should not reach the module")
-    assertContains(call(filtered, ["call", "has-file", "--path", "composer.json"]), "true", "a file the patterns keep should reach the module")
 
     assertTemplateCalls(
       phpSdk.generateScope(ws.withWorkdir(layeringModulePath), isModule: true, name: "layering", clients: [])
