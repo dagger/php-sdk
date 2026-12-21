@@ -31,7 +31,7 @@ needs PHP 8.3 or later. Modules do not need the dev tooling, so their floor stay
 
 ## Engine requirement
 
-This module needs an engine from `v1.0.0-beta.33`, the floor. It generates
+This module needs an engine from `v1.0.0`, the floor. It generates
 modules for `v1.0.0`, the target. An engine from the floor to the target
 serves its own API view to a module generated for the target. On an engine below
 the floor, `dagger generate` and `dagger module init` stop with a message that
@@ -104,7 +104,7 @@ optional when it has a default value, a nullable type or `#[DefaultPath]`; other
 | `#[Up]` | `dagger start`, alias `dagger up` | non-null `Service` | `Workspace` only | [`v0.20.4`](https://github.com/dagger/dagger/blob/v0.20.4/core/schema/module.go) |
 | `#[Agent]` | `dagger agent` | non-null `LLM` | exactly one required `LLM`; any other required argument is `Workspace` or `Agent` | [`v1.0.0-beta.10`](https://github.com/dagger/dagger/blob/v1.0.0-beta.10/core/schema/module.go) |
 
-The [engine floor](#engine-requirement), `v1.0.0-beta.33`, has all four APIs and commands.
+The [engine floor](#engine-requirement), `v1.0.0`, has all four APIs and commands.
 
 Inside a `#[DaggerObject]` class, with the attributes from `Dagger\Attribute`:
 ```php

@@ -18,8 +18,8 @@ type E2e {
   let programPath: String! = fixtureRoot + "/client-target/program"
   let interfacesPath: String! = fixtureRoot + "/interfaces"
   let target: String! = "v1.0.0"
-  let floor: String! = "v1.0.0-beta.33"
-  let belowFloor: String! = "v1.0.0-beta.32"
+  let floor: String! = "v1.0.0"
+  let belowFloor: String! = "v1.0.0-beta.34"
   let entrypointConfigPath: String! = entrypointModulePath + "/sdk/entrypoint/dang.toml"
 
   let assert(condition: Boolean!, message: String!): Void {
