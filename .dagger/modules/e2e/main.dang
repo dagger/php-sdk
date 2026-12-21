@@ -19,6 +19,7 @@ type E2e {
   let interfacesPath: String! = fixtureRoot + "/interfaces"
   let target: String! = "v1.0.0-beta.34"
   let floor: String! = "v1.0.0-beta.33"
+  let belowFloor: String! = "v1.0.0-beta.32"
   let entrypointConfigPath: String! = entrypointModulePath + "/sdk/entrypoint/dang.toml"
 
   let assert(condition: Boolean!, message: String!): Void {
@@ -868,20 +869,45 @@ type E2e {
   }
 
   """
-  Generation on the engine running this check, the only engine it uses: below
-  the floor it is refused, and from the floor a generated entrypoint and a module
-  that calls its clients answer calls. Run it on the floor release to hold the
-  floor.
+  What a user does on an engine release: with this SDK installed, dagger
+  generate moves the PHP fixture to the generated entrypoint. On the floor the
+  module answers a call, and one release below the floor generation is refused.
   """
   pub engineFloorCheck(ws: Workspace!): Void @check {
-    let refused = generationError(ws)
-    if (phpSdk.belowEngineFloor) {
-      assertContains(refused, "php-sdk needs an engine from " + floor + ", and this one is " + version, "the SDK should refuse " + version)
-    } else {
-      assert(refused == "", "the SDK should accept " + version + ": " + refused)
-      generatedEntrypointCallCheck(ws)
-      unifiedClientCallCheck(ws)
-    }
+    let user = userOn(ws, floor)
+    assertContains(user.withExec(cli + ["core", "version"]).stdout, floor, "the CLI should reach the engine of " + floor)
+    let generated = user.withExec(cli + ["generate", "-y"]).withWorkdir("/work/app")
+    assertContains(generated.withExec(cli + ["-m", ".", "call", "greet"]).stdout, "hello world", "a module generated on " + floor + " should answer a call")
+    let refused = userOn(ws, belowFloor).withExec(cli + ["generate", "-y"], expect: ReturnType.FAILURE).stderr
+    assertContains(refused, "php-sdk needs an engine from " + floor + ", and this one is " + belowFloor, "the SDK should refuse " + belowFloor)
+  }
+
+  # The engine gives every container a session port, which the CLI prefers to
+  # its runner host.
+  let cli: [String!]! = ["env", "-u", "DAGGER_SESSION_PORT", "dagger"]
+
+  """
+  The CLI of a release, on an engine of that release, in a workspace at /work
+  that installs this SDK and holds the PHP fixture as the module app.
+  """
+  let userOn(ws: Workspace!, release: String!): Container! {
+    let engine = container
+      .from("registry.dagger.io/engine:" + release)
+      .withMountedCache("/var/lib/dagger", cacheVolume("php-sdk-engine-" + release))
+      .withExposedPort(1234)
+      .asService(args: ["--addr", "tcp://0.0.0.0:1234"], useEntrypoint: true, insecureRootCapabilities: true)
+    let manifest = "[modules.php-sdk]\nsource = \"php-sdk\"\n\n[sdks.php]\nmodule = \"php-sdk\"\n\n" +
+      "[sdks.php.scopes.\"app\"]\nis-module = true\nname = \"" + entrypointName + "\"\n"
+    container
+      .from("registry.dagger.io/engine:" + release)
+      .withoutEntrypoint
+      .withServiceBinding("engine", engine)
+      .withEnvVariable("_EXPERIMENTAL_DAGGER_RUNNER_HOST", "tcp://engine:1234")
+      .withDirectory("/work/php-sdk", ws.directory("/", exclude: [".git", ".dagger", "dagger.toml"]))
+      .withDirectory("/work/app", ws.directory("/" + entrypointModulePath))
+      .withNewFile("/work/dagger.toml", manifest)
+      .withWorkdir("/work")
+      .withExec(["git", "init", "--quiet"])
   }
 
   """
