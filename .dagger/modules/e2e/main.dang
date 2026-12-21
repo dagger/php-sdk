@@ -17,8 +17,9 @@ type E2e {
   let clientCallerPath: String! = fixtureRoot + "/client-target/caller"
   let programPath: String! = fixtureRoot + "/client-target/program"
   let interfacesPath: String! = fixtureRoot + "/interfaces"
-  let target: String! = "v1.0.0-beta.33"
-  let floor: String! = "v1.0.0-beta.27"
+  let target: String! = "v1.0.0-beta.34"
+  let floor: String! = "v1.0.0-beta.33"
+  let belowFloor: String! = "v1.0.0-beta.32"
   let entrypointConfigPath: String! = entrypointModulePath + "/sdk/entrypoint/dang.toml"
 
   let assert(condition: Boolean!, message: String!): Void {
@@ -75,7 +76,7 @@ type E2e {
   """
   let directError(ws: Workspace!, path: String! = entrypointModulePath): String! {
     phpSdk.mod(ws, path: path, findUp: false).generated.cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
   }
 
@@ -98,7 +99,7 @@ type E2e {
   """
   let generationError(ws: Workspace!, sdk: PhpSDK! = phpSdk, clients: [ModuleSource!]! = [], path: String! = entrypointModulePath, name: String! = entrypointName): String! {
     let cwd = generatedEntrypoint(ws, sdk, clients, path, name).cwd rescue {
-      err: Error => "failed: " + err.message
+      err: Error! => "failed: " + err.message
     }
     if (cwd.hasPrefix("failed: ")) { cwd.trimPrefix("failed: ") } else { "" }
   }
@@ -192,8 +193,8 @@ type E2e {
     assertNotContains(manifest, "[runtime]", "a new module should not keep the php runtime")
     assertContains(
       generated.file("sdk/entrypoint/dang.toml").contents,
-      "dagger = \"v1.0.0-beta.33\"",
-      "the entrypoint should declare v1.0.0-beta.33, past the identifier-casing cut",
+      "dagger = \"v1.0.0-beta.34\"",
+      "the entrypoint should declare v1.0.0-beta.34, past the identifier-casing cut",
     )
     assertContains(generated.file("sdk/LICENSE").contents, "Apache License", "the generated SDK should keep its own license")
     let moduleClass = generated.file("src/Layering.php").contents
@@ -341,12 +342,12 @@ type E2e {
     assert(exists(fewer, clientsDir + "/FileLister/Client.php"), "the remaining client should stay")
     assert(exists(generatedEntrypoint(both), clientsDir) == false, "removing every client should remove generated/Clients")
     let direct = phpSdk.mod(both, path: entrypointModulePath, findUp: false).generated.cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(direct, "has module clients, which only its scope in dagger.toml lists: run dagger generate", "a direct generation should not drop the clients")
 
     let plain = phpSdk.generateScope(root.asWorkspace(cwd: layeringModulePath), isModule: false, name: "layering", clients: [lister]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(plain, "has no composer.json, which autoloads its clients: create one with composer init, or remove the clients file-lister", "a client in a scope without a module or composer.json should be refused")
 
@@ -373,7 +374,7 @@ type E2e {
     assertContains(contentsOf(emptied, programPath + "/composer.json"), "\"dagger/module-clients\": \"*@dev\"", "removing a program's last client should keep its Composer wiring")
     let namedRepository = local.withNewFile("/" + programPath + "/composer.json", "{\"repositories\": {\"dagger-sdk\": {\"type\": \"vcs\", \"url\": \"https://example.com/x.git\"}}}\n")
     let taken = generatedProgram(namedRepository, [lister]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(taken, "names a Composer repository dagger-sdk, which composer config would replace with ./sdk", "a program's own repository named dagger-sdk should be refused")
 
@@ -384,20 +385,21 @@ type E2e {
     let itself = generationError(onTarget, clients: [lister, onTarget.moduleSource("/" + entrypointModulePath)])
     assertContains(itself, "declares itself as the client entrypoint-app", "a client of the scope's own module should be refused")
     let renamed = local
-      .withNewFile("/" + clientTargetPath + "/dagger-module.toml", "name = \"FileLister\"\nengineVersion = \"v1.0.0-beta.33\"\n\n[runtime]\n  source = \"dang\"\n")
+      .withNewFile("/" + clientTargetPath + "/dagger-module.toml", "name = \"FileLister\"\nengineVersion = \"v1.0.0-beta.34\"\n\n[runtime]\n  source = \"dang\"\n")
       .moduleSource("/" + clientTargetPath)
     assertContains(generationError(local, clients: [lister, renamed]), "has the clients file-lister and FileLister, which generate into one PHP namespace", "clients whose namespaces differ only in case should be refused")
     let acrossCut = local
+      .withoutFile("/" + clientMakerPath + "/dang.toml")
       .withNewFile("/" + clientMakerPath + "/dagger-module.toml", "name = \"file-maker\"\nengineVersion = \"v1.0.0-beta.25\"\n\n[runtime]\n  source = \"dang\"\n")
       .moduleSource("/" + clientMakerPath)
     assertContains(generationError(local, clients: [acrossCut]), "has the client file-maker, which declares v1.0.0-beta.25, before the identifier-casing cut at v1.0.0-beta.26", "a client module before the identifier-casing cut should be refused")
     let programCut = generatedProgram(local, [acrossCut]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(programCut, "has the client file-maker, which declares v1.0.0-beta.25", "a program's client module before the identifier-casing cut should be refused")
     let programComposer = "/" + programPath + "/composer.json"
     let missing = generatedProgram(local.withNewFile(programComposer, "{\"repositories\": [{\"type\": \"path\", \"url\": \"../missing\"}]}\n"), [lister]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(missing, "reads ../missing outside it, which holds no file in the workspace", "a program's missing Composer path outside it should be refused")
     let bootstrap = local
@@ -540,7 +542,7 @@ type E2e {
     assert(phpSdk.mod(foreign, path: entrypointModulePath, findUp: false).ownsEntrypoint == false, "another SDK's entrypoint at the same path should not be recognized")
     assertNoChange(foreign, "another SDK's entrypoint")
     let lookup = phpSdk.mod(foreign, path: entrypointModulePath + "/src").rootPath rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(lookup, "does not use the PHP SDK", "find-up should not take another SDK's entrypoint for PHP")
 
@@ -647,7 +649,7 @@ type E2e {
     assertMoveRefused(
       ws.withNewFile("/" + manifest, several),
       "a module with several reasons",
-      "it has dependencies, and a direct generation does not know the clients of its scope, which provide them: run dagger generate; its engineVersion is later than v1.0.0-beta.33; it sets disableDefaultFunctionCaching; its source is php. See",
+      "it has dependencies, and a direct generation does not know the clients of its scope, which provide them: run dagger generate; its engineVersion is later than v1.0.0-beta.34; it sets disableDefaultFunctionCaching; its source is php. See",
     )
     let filtered = "include = [\"src\", \"composer.json\", \"!src/tmp\"]\nexclude = [\"notes\"]\n" + kept
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, filtered)), "a module with include and exclude patterns should be eligible")
@@ -684,7 +686,7 @@ type E2e {
     assertContains(generationError(ws.withoutFile("/" + composer), phpSdk(template: "missing")), "unknown init template: missing", "a module seeded from an unknown template")
     let initialized = generatedEntrypoint(ws.withoutFile("/" + manifest))
     assertNotContains(contentsOf(initialized, composer), "\"authors\"", "a new module should keep its composer.json, not get the template's")
-    assertMoveRefused(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", "v1.1.0")), "a module on an engine later than the target", "its engineVersion is later than v1.0.0-beta.33")
+    assertMoveRefused(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", "v1.1.0")), "a module on an engine later than the target", "its engineVersion is later than v1.0.0-beta.34")
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, kept.replace("v1.0.0-beta.21", target))), "a module on the target engine should be eligible")
     assertMoveRefused(ws.withNewFile("/" + manifest, "disableDefaultFunctionCaching = true\n" + kept), "a module without default function caching", "it sets disableDefaultFunctionCaching")
     assert(usesEntrypoint(ws.withNewFile("/" + manifest, "disableDefaultFunctionCaching = false\n" + kept)), "a module with default function caching should be eligible")
@@ -736,7 +738,7 @@ type E2e {
 
     let encoding = "<?php\n\nnamespace DaggerModule;\n\n#[\\Dagger\\Attribute\\DaggerObject]\nenum Encoding\n{\n    case Base64;\n    case BASE64;\n}\n"
     let collision = generatedEntrypoint(ws.withNewFile("/" + entrypointModulePath + "/src/Encoding.php", encoding)).cwd rescue {
-      err: GraphQLError => err.message + "\n" + err.extensions
+      err: GraphQLError! => err.message + "\n" + err.extensions
     }
     assertContains(collision, "its cases Base64 and BASE64 the same name, BASE64", "cases the engine names alike should be refused")
 
@@ -867,20 +869,45 @@ type E2e {
   }
 
   """
-  Generation on the engine running this check, the only engine it uses: below
-  the floor it is refused, and from the floor a generated entrypoint and a module
-  that calls its clients answer calls. Run it on the floor release to hold the
-  floor.
+  What a user does on an engine release: with this SDK installed, dagger
+  generate moves the PHP fixture to the generated entrypoint. On the floor the
+  module answers a call, and one release below the floor generation is refused.
   """
   pub engineFloorCheck(ws: Workspace!): Void @check {
-    let refused = generationError(ws)
-    if (phpSdk.belowEngineFloor) {
-      assertContains(refused, "php-sdk needs an engine from " + floor + ", and this one is " + version, "the SDK should refuse " + version)
-    } else {
-      assert(refused == "", "the SDK should accept " + version + ": " + refused)
-      generatedEntrypointCallCheck(ws)
-      unifiedClientCallCheck(ws)
-    }
+    let user = userOn(ws, floor)
+    assertContains(user.withExec(cli + ["core", "version"]).stdout, floor, "the CLI should reach the engine of " + floor)
+    let generated = user.withExec(cli + ["generate", "-y"]).withWorkdir("/work/app")
+    assertContains(generated.withExec(cli + ["-m", ".", "call", "greet"]).stdout, "hello world", "a module generated on " + floor + " should answer a call")
+    let refused = userOn(ws, belowFloor).withExec(cli + ["generate", "-y"], expect: ReturnType.FAILURE).stderr
+    assertContains(refused, "php-sdk needs an engine from " + floor + ", and this one is " + belowFloor, "the SDK should refuse " + belowFloor)
+  }
+
+  # The engine gives every container a session port, which the CLI prefers to
+  # its runner host.
+  let cli: [String!]! = ["env", "-u", "DAGGER_SESSION_PORT", "dagger"]
+
+  """
+  The CLI of a release, on an engine of that release, in a workspace at /work
+  that installs this SDK and holds the PHP fixture as the module app.
+  """
+  let userOn(ws: Workspace!, release: String!): Container! {
+    let engine = container
+      .from("registry.dagger.io/engine:" + release)
+      .withMountedCache("/var/lib/dagger", cacheVolume("php-sdk-engine-" + release))
+      .withExposedPort(1234)
+      .asService(args: ["--addr", "tcp://0.0.0.0:1234"], useEntrypoint: true, insecureRootCapabilities: true)
+    let manifest = "[modules.php-sdk]\nsource = \"php-sdk\"\n\n[sdks.php]\nmodule = \"php-sdk\"\n\n" +
+      "[sdks.php.scopes.\"app\"]\nis-module = true\nname = \"" + entrypointName + "\"\n"
+    container
+      .from("registry.dagger.io/engine:" + release)
+      .withoutEntrypoint
+      .withServiceBinding("engine", engine)
+      .withEnvVariable("_EXPERIMENTAL_DAGGER_RUNNER_HOST", "tcp://engine:1234")
+      .withDirectory("/work/php-sdk", ws.directory("/", exclude: [".git", ".dagger", "dagger.toml"]))
+      .withDirectory("/work/app", ws.directory("/" + entrypointModulePath))
+      .withNewFile("/work/dagger.toml", manifest)
+      .withWorkdir("/work")
+      .withExec(["git", "init", "--quiet"])
   }
 
   """
@@ -934,7 +961,7 @@ type E2e {
       let kept = generatedEntrypoint(retained, path: outsideModulePath, name: "outside-app")
       let keptManifest = contentsOf(kept, manifest)
       assertContains(keptManifest, "[runtime]", "a runtime named beside the entrypoint should be kept")
-      assertContains(keptManifest, "engineVersion = \"v1.0.0-beta.33\"", "a runtime named beside the entrypoint should keep its engineVersion")
+      assertContains(keptManifest, "engineVersion = \"v1.0.0-beta.34\"", "a runtime named beside the entrypoint should keep its engineVersion")
       assert(keptManifest.containsMatch("\"\\.\\.\"[^\\]]*\"!notes\""), "include should list an ancestor Composer directory before the exclusions of " + patterns + ": " + keptManifest)
       assert(
         generatedEntrypoint(kept, path: outsideModulePath, name: "outside-app").changes(kept).isEmpty,
@@ -1095,7 +1122,7 @@ type E2e {
       "echo Client::fileLister()->entries($dir), PHP_EOL;\n" +
       "echo Client::fileLister()->entries($dir->withNewFile('c.txt', 'c')), PHP_EOL;\n"
     let php = sdkLibrary(ws, false)
-      .withMountedFile("/schema.json", ws.moduleSource(local).withEngineVersion(target).clientSchemaIntrospectionJSON)
+      .withMountedFile("/schema.json", ws.moduleSource(local).withEngineVersion(target).clientSchemaIntrospectionJson)
       .withNewFile("/sdk/call.php", script)
       .withEnvVariable("DAGGER_CLIENT_VERSION", target)
     let codegen = "php scripts/codegen.php dagger:codegen --schema-file /schema.json --client file-lister"

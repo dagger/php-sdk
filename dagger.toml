@@ -12,3 +12,32 @@ source = ".dagger/modules/e2e"
 [modules.php-sdk]
 source = "."
 check.skip = ["*"]
+
+[modules.dang-sdk]
+source = "dagger.io/sdk/dang"
+
+[sdks.dang]
+module = "dang-sdk"
+
+[sdks.dang.scopes.".dagger/modules/e2e"]
+is-module = true
+clients = ["."]
+
+[sdks.dang.scopes.".dagger/modules/e2e/fixtures/client-target/app"]
+is-module = true
+name = "file-lister"
+
+[sdks.dang.scopes.".dagger/modules/e2e/fixtures/client-target/maker"]
+is-module = true
+name = "file-maker"
+
+[sdks.dang.scopes.".dagger/modules/e2e/fixtures/interfaces/alias"]
+is-module = true
+clients = ["./.dagger/modules/e2e/fixtures/interfaces/geometry", "./.dagger/modules/e2e/fixtures/interfaces/shapes"]
+
+[sdks.dang.scopes.".dagger/modules/e2e/fixtures/interfaces/caller"]
+is-module = true
+clients = ["./.dagger/modules/e2e/fixtures/interfaces/geometry", "./.dagger/modules/e2e/fixtures/interfaces/shapes"]
+
+[sdks.dang.scopes.".dagger/modules/e2e/fixtures/interfaces/shapes"]
+is-module = true

@@ -86,13 +86,13 @@ type PhpSDK {
   The engine release this SDK generates for. The module's client schema, its
   DAGGER_CLIENT_VERSION and its dang.toml use this one value.
   """
-  let targetEngineVersion: String! = "v1.0.0-beta.33"
+  let targetEngineVersion: String! = "v1.0.0-beta.34"
 
   """
   The oldest engine this SDK runs on. An engine from the floor serves its own
   API view to code generated for targetEngineVersion.
   """
-  let floorEngineVersion: String! = "v1.0.0-beta.27"
+  let floorEngineVersion: String! = "v1.0.0-beta.33"
 
   """
   The template the `template` setting names, `default` when it is empty.
@@ -150,7 +150,7 @@ type PhpSDK {
     let contents = ws.directory("/", include: [path]).file(path).contents
     let raw = if (path.hasSuffix(".toml")) { JSON.encode(TOML.decode(contents)) } else { contents }
     let declared = json.withContents((raw :: Dagger.JSON!)).field(["engineVersion"]).asString rescue {
-      err: Error => ""
+      err: Error! => ""
     }
     releasePrecedes(targetEngineVersion, declared)
   }
