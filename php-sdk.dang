@@ -150,7 +150,7 @@ type PhpSDK {
     let contents = ws.directory("/", include: [path]).file(path).contents
     let raw = if (path.hasSuffix(".toml")) { JSON.encode(TOML.decode(contents)) } else { contents }
     let declared = json.withContents((raw :: Dagger.JSON!)).field(["engineVersion"]).asString rescue {
-      err: Error => ""
+      err: Error! => ""
     }
     releasePrecedes(targetEngineVersion, declared)
   }

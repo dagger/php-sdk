@@ -391,7 +391,7 @@ type Mod {
   """
   let withSdkPackage(source: Container!): Container! {
     let keyTaken = toString(parsedJson(contentsOf("composer.json")).field(["repositories", "dagger-sdk"]).contents) rescue {
-      err: Error => ""
+      err: Error! => ""
     }
     if (usesSdkRepository == false and keyTaken != "") {
       raise label + " names a Composer repository dagger-sdk, which composer config would replace with ./sdk: rename it"
@@ -535,7 +535,7 @@ type Mod {
     let composer = parsedJson(contentsOf("composer.json"))
     ["dagger/dagger", "dagger/clients-core"].filter { name =>
       let constraint = composer.field(["require", name]).asString rescue {
-        err: Error => libraryRequirement
+        err: Error! => libraryRequirement
       }
       constraint != libraryRequirement
     }
@@ -1096,11 +1096,11 @@ type Mod {
 
   let stringField(value: JSONValue!, key: String!): String! {
     let fields = value.fields rescue {
-      err: Error => [] :: [String!]!
+      err: Error! => [] :: [String!]!
     }
     if (fields.contains(key)) {
       value.field([key]).asString rescue {
-        err: Error => ""
+        err: Error! => ""
       }
     } else {
       ""
@@ -1126,7 +1126,7 @@ type Mod {
     } else {
       let value = manifest.field([key])
       value.asString rescue {
-        err: Error => stringField(value, "source")
+        err: Error! => stringField(value, "source")
       }
     }
   }
