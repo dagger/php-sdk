@@ -15,12 +15,12 @@ The PHP library and codegen live under [`sdk/`](./sdk), vendored from
 dagger/dagger; [`sdk/VENDOR.md`](./sdk/VENDOR.md) records the commit.
 
 A module or a PHP program installs the library, `dagger/dagger`, and the core
-client, `dagger/clients-core`, from Packagist at the target, `v1.0.0-beta.34`.
+client, `dagger/clients-core`, from Packagist at the target, `v1.0.0`.
 `sdk/` holds the module clients, `dagger/module-clients`, with `bin/dagger-module`
 and the entrypoint. A template module requires only the module clients and relies
 on `minimum-stability: dev`. `bin/dagger-module` and the client codegen come from
 this SDK: they match the library of a release only while this SDK is at the
-php-sdk commit that release built it from, `a838b9a` for `v1.0.0-beta.34`.
+php-sdk commit that release built it from, `a838b9a` for `v1.0.0`.
 
 ## PHP version
 
@@ -32,7 +32,7 @@ needs PHP 8.3 or later. Modules do not need the dev tooling, so their floor stay
 ## Engine requirement
 
 This module needs an engine from `v1.0.0-beta.33`, the floor. It generates
-modules for `v1.0.0-beta.34`, the target. An engine from the floor to the target
+modules for `v1.0.0`, the target. An engine from the floor to the target
 serves its own API view to a module generated for the target. On an engine below
 the floor, `dagger generate` and `dagger module init` stop with a message that
 names the engine: upgrade the engine to generate. The engine resolves its built-in
@@ -183,7 +183,7 @@ so it is reported once the other reasons are fixed. Each reason comes with its f
   client add`.
 - `disableDefaultFunctionCaching = true`: remove it. The generated entrypoint
   caches every function by default, and no PHP attribute sets a cache policy.
-- an `engineVersion` later than `v1.0.0-beta.34`: set it to `v1.0.0-beta.34` or
+- an `engineVersion` later than `v1.0.0`: set it to `v1.0.0` or
   lower.
 - a `source` other than the module directory: move the module; see
   [Migrate from the built-in PHP runtime](#migrate-from-the-built-in-php-runtime).
@@ -375,7 +375,7 @@ applies. Remove that rule yourself.
 ### dang.toml
 
 The SDK manages the Dagger version in `sdk/entrypoint/dang.toml`, and sets it to the
-version the module's client is generated against, `v1.0.0-beta.34`. Generation
+version the module's client is generated against, `v1.0.0`. Generation
 replaces `dagger = true` or an older version on the `Dagger` import, requires
 `dang = "2.1"`, and keeps every other setting. Comments and formatting are lost, and
 keys are written in alphabetical order.
@@ -466,8 +466,8 @@ Generation fails, and applies none of its changes, in these cases:
 - A client module declares a release before the identifier-casing cut at
   `v1.0.0-beta.26`. The engine names the client module by the rules of the release
   it declares, whatever the API view of the session that calls it, and its client
-  uses the names of `v1.0.0-beta.34`. Set the client module's `engineVersion` to
-  `v1.0.0-beta.34`.
+  uses the names of `v1.0.0`. Set the client module's `engineVersion` to
+  `v1.0.0`.
 - A module function takes or returns a client's type. The message is in the
   generation's log; the error itself carries only the exit code.
 - A client module adds a field to a core type other than `Query`.
