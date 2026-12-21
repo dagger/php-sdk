@@ -388,6 +388,7 @@ type E2e {
       .moduleSource("/" + clientTargetPath)
     assertContains(generationError(local, clients: [lister, renamed]), "has the clients file-lister and FileLister, which generate into one PHP namespace", "clients whose namespaces differ only in case should be refused")
     let acrossCut = local
+      .withoutFile("/" + clientMakerPath + "/dang.toml")
       .withNewFile("/" + clientMakerPath + "/dagger-module.toml", "name = \"file-maker\"\nengineVersion = \"v1.0.0-beta.25\"\n\n[runtime]\n  source = \"dang\"\n")
       .moduleSource("/" + clientMakerPath)
     assertContains(generationError(local, clients: [acrossCut]), "has the client file-maker, which declares v1.0.0-beta.25, before the identifier-casing cut at v1.0.0-beta.26", "a client module before the identifier-casing cut should be refused")
