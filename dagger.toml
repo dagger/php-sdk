@@ -19,6 +19,10 @@ source = "dagger.io/sdk/dang"
 [sdks.dang]
 module = "dang-sdk"
 
+[sdks.dang.scopes.".dagger/modules/e2e"]
+is-module = true
+clients = ["."]
+
 [sdks.dang.scopes.".dagger/modules/e2e/fixtures/client-target/app"]
 is-module = true
 name = "file-lister"

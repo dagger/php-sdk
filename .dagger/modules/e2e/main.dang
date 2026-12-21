@@ -76,7 +76,7 @@ type E2e {
   """
   let directError(ws: Workspace!, path: String! = entrypointModulePath): String! {
     phpSdk.mod(ws, path: path, findUp: false).generated.cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
   }
 
@@ -99,7 +99,7 @@ type E2e {
   """
   let generationError(ws: Workspace!, sdk: PhpSDK! = phpSdk, clients: [ModuleSource!]! = [], path: String! = entrypointModulePath, name: String! = entrypointName): String! {
     let cwd = generatedEntrypoint(ws, sdk, clients, path, name).cwd rescue {
-      err: Error => "failed: " + err.message
+      err: Error! => "failed: " + err.message
     }
     if (cwd.hasPrefix("failed: ")) { cwd.trimPrefix("failed: ") } else { "" }
   }
@@ -342,12 +342,12 @@ type E2e {
     assert(exists(fewer, clientsDir + "/FileLister/Client.php"), "the remaining client should stay")
     assert(exists(generatedEntrypoint(both), clientsDir) == false, "removing every client should remove generated/Clients")
     let direct = phpSdk.mod(both, path: entrypointModulePath, findUp: false).generated.cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(direct, "has module clients, which only its scope in dagger.toml lists: run dagger generate", "a direct generation should not drop the clients")
 
     let plain = phpSdk.generateScope(root.asWorkspace(cwd: layeringModulePath), isModule: false, name: "layering", clients: [lister]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(plain, "has no composer.json, which autoloads its clients: create one with composer init, or remove the clients file-lister", "a client in a scope without a module or composer.json should be refused")
 
@@ -374,7 +374,7 @@ type E2e {
     assertContains(contentsOf(emptied, programPath + "/composer.json"), "\"dagger/module-clients\": \"*@dev\"", "removing a program's last client should keep its Composer wiring")
     let namedRepository = local.withNewFile("/" + programPath + "/composer.json", "{\"repositories\": {\"dagger-sdk\": {\"type\": \"vcs\", \"url\": \"https://example.com/x.git\"}}}\n")
     let taken = generatedProgram(namedRepository, [lister]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(taken, "names a Composer repository dagger-sdk, which composer config would replace with ./sdk", "a program's own repository named dagger-sdk should be refused")
 
@@ -394,12 +394,12 @@ type E2e {
       .moduleSource("/" + clientMakerPath)
     assertContains(generationError(local, clients: [acrossCut]), "has the client file-maker, which declares v1.0.0-beta.25, before the identifier-casing cut at v1.0.0-beta.26", "a client module before the identifier-casing cut should be refused")
     let programCut = generatedProgram(local, [acrossCut]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(programCut, "has the client file-maker, which declares v1.0.0-beta.25", "a program's client module before the identifier-casing cut should be refused")
     let programComposer = "/" + programPath + "/composer.json"
     let missing = generatedProgram(local.withNewFile(programComposer, "{\"repositories\": [{\"type\": \"path\", \"url\": \"../missing\"}]}\n"), [lister]).cwd rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(missing, "reads ../missing outside it, which holds no file in the workspace", "a program's missing Composer path outside it should be refused")
     let bootstrap = local
@@ -542,7 +542,7 @@ type E2e {
     assert(phpSdk.mod(foreign, path: entrypointModulePath, findUp: false).ownsEntrypoint == false, "another SDK's entrypoint at the same path should not be recognized")
     assertNoChange(foreign, "another SDK's entrypoint")
     let lookup = phpSdk.mod(foreign, path: entrypointModulePath + "/src").rootPath rescue {
-      err: Error => err.message
+      err: Error! => err.message
     }
     assertContains(lookup, "does not use the PHP SDK", "find-up should not take another SDK's entrypoint for PHP")
 
@@ -738,7 +738,7 @@ type E2e {
 
     let encoding = "<?php\n\nnamespace DaggerModule;\n\n#[\\Dagger\\Attribute\\DaggerObject]\nenum Encoding\n{\n    case Base64;\n    case BASE64;\n}\n"
     let collision = generatedEntrypoint(ws.withNewFile("/" + entrypointModulePath + "/src/Encoding.php", encoding)).cwd rescue {
-      err: GraphQLError => err.message + "\n" + err.extensions
+      err: GraphQLError! => err.message + "\n" + err.extensions
     }
     assertContains(collision, "its cases Base64 and BASE64 the same name, BASE64", "cases the engine names alike should be refused")
 
@@ -1122,7 +1122,7 @@ type E2e {
       "echo Client::fileLister()->entries($dir), PHP_EOL;\n" +
       "echo Client::fileLister()->entries($dir->withNewFile('c.txt', 'c')), PHP_EOL;\n"
     let php = sdkLibrary(ws, false)
-      .withMountedFile("/schema.json", ws.moduleSource(local).withEngineVersion(target).clientSchemaIntrospectionJSON)
+      .withMountedFile("/schema.json", ws.moduleSource(local).withEngineVersion(target).clientSchemaIntrospectionJson)
       .withNewFile("/sdk/call.php", script)
       .withEnvVariable("DAGGER_CLIENT_VERSION", target)
     let codegen = "php scripts/codegen.php dagger:codegen --schema-file /schema.json --client file-lister"
