@@ -163,7 +163,8 @@ Generation writes `sdk/` and a Dang entrypoint in `sdk/entrypoint/`: `main.dang`
 `types.dang`, `build.dang` and `dang.toml`. `dagger-module.toml` names the
 entrypoint, and the engine runs a function through it, including its
 [role](#function-roles). Commit `sdk/` and
-`composer.lock`: a module loaded from Git needs them.
+`composer.lock`: a module loaded from Git needs them. Generation writes a
+missing `sdk/` again for a module whose `composer.json` installs from `./sdk`.
 
 A module on the built-in PHP runtime moves to the entrypoint when it is
 self-contained. This SDK does not have the engine generate a module on that
