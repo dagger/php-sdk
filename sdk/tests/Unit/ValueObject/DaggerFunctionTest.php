@@ -8,6 +8,7 @@ use Dagger\Agent;
 use Dagger\Attribute\DaggerObject;
 use Dagger\Changeset;
 use Dagger\Container;
+use Dagger\Directory;
 use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\File;
@@ -51,6 +52,7 @@ class DaggerFunctionTest extends TestCase
     public function itLetsARoleRequireAWorkspace(
         string $role,
         Type $returns,
+        Type $other,
         string $label,
         string $requires,
         string $mustReturn,
@@ -64,6 +66,7 @@ class DaggerFunctionTest extends TestCase
     public function itRefusesARoleThatRequiresAnotherArgument(
         string $role,
         Type $returns,
+        Type $other,
         string $label,
         string $requires,
         string $mustReturn,
@@ -82,6 +85,7 @@ class DaggerFunctionTest extends TestCase
     public function itRefusesARoleThatReturnsAList(
         string $role,
         Type $returns,
+        Type $other,
         string $label,
         string $requires,
         string $mustReturn,
@@ -92,35 +96,48 @@ class DaggerFunctionTest extends TestCase
     }
 
     #[Test, DataProvider('provideRoles')]
-    public function itRefusesANullableReturnUnlessACheck(
+    public function itRefusesANullableReturn(
         string $role,
         Type $returns,
+        Type $other,
         string $label,
         string $requires,
         string $mustReturn,
     ): void {
-        if ($role !== 'withCheck') {
-            self::expectExceptionObject(Invalid::returns('f', $label, $returns->name, $mustReturn));
-        }
+        self::expectExceptionObject(Invalid::returns('f', $label, $returns->name, $mustReturn));
 
-        $function = new DaggerFunction('f', null, [], new Type($returns->name, nullable: true), ...[$role => true]);
-
-        self::assertTrue($function->$role);
+        new DaggerFunction('f', null, [], new Type($returns->name, nullable: true), ...[$role => true]);
     }
 
-    /** @return Generator<string, array{string, Type, string, string, string}> */
+    #[Test, DataProvider('provideRoles')]
+    public function itRefusesARoleThatReturnsAnotherType(
+        string $role,
+        Type $returns,
+        Type $other,
+        string $label,
+        string $requires,
+        string $mustReturn,
+    ): void {
+        self::expectExceptionObject(Invalid::returns('f', $label, $other->name, $mustReturn));
+
+        new DaggerFunction('f', null, [], $other, ...[$role => true]);
+    }
+
+    /** @return Generator<string, array{string, Type, Type, string, string, string}> */
     public static function provideRoles(): Generator
     {
         yield 'check' => [
             'withCheck',
+            new Type('void'),
             new Type(Container::class),
             'a check',
             'Checks may only require a Workspace',
-            'Checks must return Containers or void',
+            'Checks must return void',
         ];
         yield 'generator' => [
             'withGenerator',
             new Type(Changeset::class),
+            new Type(Directory::class),
             'a generator',
             'Generators may only require a Workspace',
             'Generators must return a non-null Changeset',
@@ -128,6 +145,7 @@ class DaggerFunctionTest extends TestCase
         yield 'up' => [
             'withUp',
             new Type(Service::class),
+            new Type(Container::class),
             'up',
             'Up functions may only require a Workspace',
             'Up functions must return a non-null Service',
@@ -196,6 +214,15 @@ class DaggerFunctionTest extends TestCase
                 public function returnsArrayWithoutAttribute(): array {return ['hello', 'world'];}
             }))->getMethod('returnsArrayWithoutAttribute'),
             MissingAttribute::returnsListOfType('returnsArrayWithoutAttribute'),
+        ];
+
+        yield 'check that returns a container' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[\Dagger\Attribute\DaggerFunction]
+                #[\Dagger\Attribute\Check]
+                public function lint(): Container {return new Container();}
+            }))->getMethod('lint'),
+            Invalid::returns('lint', 'a check', Container::class, 'Checks must return void'),
         ];
 
         yield 'agent that requires an argument' => [
@@ -394,20 +421,6 @@ class DaggerFunctionTest extends TestCase
             new ReflectionMethod(
                 DaggerObjectWithDaggerFunctions::class,
                 'withCheckVoid',
-            ),
-        ];
-
-        yield 'check that returns container' => [
-            new DaggerFunction(
-                name: 'withCheckContainer',
-                description: null,
-                arguments: [],
-                returnType: new Type(Container::class),
-                withCheck: true,
-            ),
-            new ReflectionMethod(
-                DaggerObjectWithDaggerFunctions::class,
-                'withCheckContainer',
             ),
         ];
     }
