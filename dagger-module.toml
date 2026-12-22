@@ -1,9 +1,1 @@
 name = "php-sdk"
-engineVersion = "v1.0.0-beta.33"
-
-[runtime]
-  source = "dang"
-
-[[dependencies]]
-  name = "sdk-helpers"
-  source = "github.com/dagger/sdk-helpers@v1.0.16"

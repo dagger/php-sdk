@@ -41,3 +41,8 @@ clients = ["./.dagger/modules/e2e/fixtures/interfaces/geometry", "./.dagger/modu
 
 [sdks.dang.scopes.".dagger/modules/e2e/fixtures/interfaces/shapes"]
 is-module = true
+
+[sdks.dang.scopes."."]
+is-module = true
+name = "php-sdk"
+clients = ["github.com/dagger/sdk-helpers@v1.0.16"]
