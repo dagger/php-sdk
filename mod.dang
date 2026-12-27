@@ -416,11 +416,14 @@ type Mod {
   outside it, so that Composer resolves them as it does in the workspace. An
   outside directory above the module holds the module too, and copies merge, so
   the module's destination is cleared first: otherwise its excluded files stay.
+  composer.lock comes with it even when .gitignore hides it, so that a repair
+  keeps the locked versions.
   """
   let sourceWithSdk(sdk: Directory!): Container! {
     let root = "/work/" + rootPath
     withOutsideDirectories
       .withDirectory(root, seeded.directory(rootPath, exclude: [".git", "vendor", "sdk"] + excludedPatterns, gitignore: true))
+      .withDirectory(root, seeded.directory(rootPath, include: ["composer.lock"]))
       .withDirectory(root + "/sdk", sdk)
       .withWorkdir(root)
   }
@@ -524,8 +527,8 @@ type Mod {
   }
 
   """
-  Whether the module has a composer.lock that .gitignore keeps, as the container
-  gets it.
+  Whether the module has a composer.lock that .gitignore keeps, as the engine
+  loads it.
   """
   let lockKept: Boolean! {
     let lock = modulePath("composer.lock")
@@ -557,7 +560,7 @@ type Mod {
   repository options.
   """
   let composerCommand: [String!]! {
-    if (lockKept == false) {
+    if (fileExists("composer.lock") == false) {
       return ["composer", "install"]
     }
     let update = "composer update --with-all-dependencies --minimal-changes dagger/module-clients dagger/dagger dagger/clients-core"
@@ -662,7 +665,11 @@ type Mod {
     let lockRule = "!/composer.lock"
     let sdkMayBeHidden = rulesAfterInclusion.filter { line => vendorRules.contains(line) == false and line != lockRule }.length > 0
     let vendorIgnored = lines.filter { line => vendorRules.contains(line) }.length > 0
-    let lockRuled = lines.contains(lockRule)
+    let rulesAfterLock = lines.reduce([] :: [String!]!) { rules, line =>
+      if (line == lockRule) { [] :: [String!]! } else { rules + [line] }
+    }
+    let harmlessToLock = vendorRules + ["!/sdk/", "!/sdk/**"]
+    let lockRuled = lines.contains(lockRule) and rulesAfterLock.filter { line => harmlessToLock.contains(line) == false }.length == 0
     let added = (if (vendorIgnored) { "" } else { "/vendor/\n" }) + (if (sdkMayBeHidden) { "!/sdk/\n!/sdk/**\n" } else { "" }) + (if (lockKept or lockRuled) { "" } else { lockRule + "\n" })
     if (added == "") {
       target
