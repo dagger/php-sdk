@@ -541,7 +541,12 @@ type E2e {
 
     let withoutSdk = generated.withoutDirectory("/" + entrypointModulePath + "/sdk")
     assert(generatedEntrypoint(withoutSdk).changes(generated).isEmpty, "a generated module without its sdk/ should get it back as it was")
-    assertNoChange(withoutSdk.withoutFile("/" + entrypointModulePath + "/composer.json"), "a module without its entrypoint or the ./sdk repository")
+    assertNoChange(withoutSdk.withoutFile("/" + entrypointModulePath + "/composer.json"), "a module without its entrypoint or composer.json")
+    let composerPath = "/" + entrypointModulePath + "/composer.json"
+    let wired = contentsOf(withoutSdk, entrypointModulePath + "/composer.json")
+    let unwired = wired.replace("\"./sdk\"", "\"./other\"")
+    assert(unwired != wired, "the module should install from ./sdk: " + wired)
+    assertNoChange(withoutSdk.withNewFile(composerPath, unwired), "a module without its entrypoint or the ./sdk repository")
 
     let foreign = generated.withNewFile("/" + build, "type PythonModuleBuild {}\n")
     assert(phpSdk.mod(foreign, path: entrypointModulePath, findUp: false).ownsEntrypoint == false, "another SDK's entrypoint at the same path should not be recognized")
