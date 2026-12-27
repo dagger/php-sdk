@@ -171,8 +171,9 @@ entrypoint, and the engine runs a function through it, including its
 > changing one of them in the PHP sources, run `dagger generate`. Until then
 > `dagger functions` and `dagger call` use the previous description without a
 > warning: a new function is missing, and a changed default path still reads
-> the old directory. `dagger check` reports the difference through the `stale`
-> check that the engine adds to this module's `generate` generator.
+> the old directory. `dagger check` reports the difference through the
+> `WorkspaceSDK.generate.stale` check, unless `dagger.toml` sets
+> `check-generated = false`.
 
 A module on the built-in PHP runtime moves to the entrypoint when it is
 self-contained. This SDK does not have the engine generate a module on that
