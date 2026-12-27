@@ -337,17 +337,23 @@ has no `source` key. To move the module:
 
 1. Move the files of the source directory, such as `composer.json`,
    `composer.lock` and `src/`, into the module directory.
-2. Remove `source` from `dagger-module.toml`.
+2. Remove the top-level `source` key from `dagger-module.toml`. Keep the one under
+   `[runtime]`.
 3. Run `dagger generate`.
 
 Those steps keep the module's directory. They do not fit a module directory that
 holds another project's `composer.json` or `src/`, such as the root of a PHP
 library. Move the manifest down instead, which changes the module's directory:
 
-1. Move `dagger-module.toml` into the source directory and remove `source` from
-   it.
-2. In `dagger.toml`, set the module's `source` to that directory and rename the
-   key of the module's scope to the same path. For a source directory `.dagger`:
+1. Move `dagger-module.toml` into the source directory and remove its top-level
+   `source` key. Keep the one under `[runtime]`.
+2. In the moved manifest, rewrite each relative path of `include`, `exclude` and
+   `[[dependencies]]`: they start at the module directory, so `./lib` becomes
+   `../lib`.
+3. In `dagger.toml`, set the module's `source` to that directory and rename the
+   key of the module's scope to the same path. Give the scope the module's `name`:
+   without it, generation can rename the module after its new directory. For a
+   source directory `.dagger`:
 
    ```toml
    [modules.my-module]
@@ -355,12 +361,13 @@ library. Move the manifest down instead, which changes the module's directory:
 
    [sdks.php.scopes.".dagger"]
    is-module = true
+   name = "my-module"
    ```
 
-3. Replace each relative `#[DefaultPath]`. A relative path starts at the module
+4. Replace each relative `#[DefaultPath]`. A relative path starts at the module
    directory, so `#[DefaultPath('.')]` now reads the source directory. A path
    that starts with `/` starts at the workspace root.
-4. Run `dagger generate`.
+5. Run `dagger generate`.
 
 Rename the scope before you generate. Generation sets up a module in a scope that
 has none, so a scope left on the old directory gets a second module, written into
