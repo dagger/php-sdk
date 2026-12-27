@@ -106,9 +106,9 @@ optional when it has a default value, a nullable type or `#[DefaultPath]`; other
 
 The [engine floor](#engine-requirement), `v1.0.0`, has all four APIs and commands.
 
-Generation refuses a `#[Check]` function that returns anything but `void`, such as
-a `Container`: the engine would refuse to load the module with `check
-<Object>.<function> must return Void`. Run the container with `sync()` instead.
+A `#[Check]` function must return `void`. The engine refuses to load a module with a
+check that returns anything else, such as a `Container`: `check <Object>.<function>
+must return Void`. Run the container with `sync()` instead.
 
 Inside a `#[DaggerObject]` class, with the attributes from `Dagger\Attribute`:
 ```php
