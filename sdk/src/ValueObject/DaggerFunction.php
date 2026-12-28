@@ -7,7 +7,6 @@ namespace Dagger\ValueObject;
 use Dagger\Agent;
 use Dagger\Attribute;
 use Dagger\Changeset;
-use Dagger\Container;
 use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Exception\UnsupportedType;
@@ -33,13 +32,13 @@ final readonly class DaggerFunction
         public bool $withAgent = false,
     ) {
         if ($this->withCheck) {
-            $this->validateRole('a check', 'Checks', [Container::class, 'void'], 'Containers or void', mayBeNull: true);
+            $this->validateRole('a check', 'Checks', 'void', 'void');
         }
         if ($this->withGenerator) {
-            $this->validateRole('a generator', 'Generators', [Changeset::class], 'a non-null Changeset');
+            $this->validateRole('a generator', 'Generators', Changeset::class, 'a non-null Changeset');
         }
         if ($this->withUp) {
-            $this->validateRole('up', 'Up functions', [Service::class], 'a non-null Service');
+            $this->validateRole('up', 'Up functions', Service::class, 'a non-null Service');
         }
         if ($this->withAgent) {
             $this->validateAgent();
@@ -117,13 +116,11 @@ final readonly class DaggerFunction
         return Type::fromReflection($type);
     }
 
-    /** @param list<string> $returns */
     private function validateRole(
         string $role,
         string $plural,
-        array $returns,
+        string $returns,
         string $expected,
-        bool $mayBeNull = false,
     ): void {
         foreach ($this->arguments as $arg) {
             if ($arg->isRequired() && !($arg->type instanceof Type && Workspace::class === $arg->type->name)) {
@@ -131,26 +128,24 @@ final readonly class DaggerFunction
             }
         }
 
-        $this->validateReturn($role, $plural, $returns, $expected, $mayBeNull);
+        $this->validateReturn($role, $plural, $returns, $expected);
     }
 
-    /** @param list<string> $returns */
     private function validateReturn(
         string $role,
         string $plural,
-        array $returns,
+        string $returns,
         string $expected,
-        bool $mayBeNull = false,
     ): void {
         $returnType = $this->returnType instanceof Type ? $this->returnType->name : 'array';
-        if (!in_array($returnType, $returns, true) || ($this->returnType->nullable && !$mayBeNull)) {
+        if ($returnType !== $returns || $this->returnType->nullable) {
             throw Invalid::returns($this->name, $role, $returnType, "$plural must return $expected");
         }
     }
 
     private function validateAgent(): void
     {
-        $this->validateReturn('an agent', 'Agents', [LLM::class], 'a non-null LLM');
+        $this->validateReturn('an agent', 'Agents', LLM::class, 'a non-null LLM');
 
         $llms = 0;
         $bases = 0;

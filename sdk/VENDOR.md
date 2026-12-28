@@ -30,6 +30,12 @@ Local changes to the vendored files:
   factory per kind of mistake instead of one per role, and
   `tests/Unit/ValueObject/DaggerFunctionTest.php` runs the shared rule over a
   provider of roles.
+- `src/ValueObject/DaggerFunction.php` refuses a check that does not return void:
+  the engine refuses one in a module whose engine version is from `v1.0.0-0`, as
+  the version of every module this SDK generates is (dagger/dagger
+  v1.0.0-beta.27, `validateObjectFunction`). Its test fixture,
+  `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php`, drops its check that
+  returns a `Container`.
 - `src/functions.php` requires `src/dag.php` when the file is there, which
   generation keeps only for a module with the global client, and disables the
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
