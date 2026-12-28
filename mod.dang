@@ -422,11 +422,14 @@ type Mod {
   outside it, so that Composer resolves them as it does in the workspace. An
   outside directory above the module holds the module too, and copies merge, so
   the module's destination is cleared first: otherwise its excluded files stay.
+  composer.lock comes with it even when .gitignore hides it, so that a repair
+  keeps the locked versions.
   """
   let sourceWithSdk(sdk: Directory!): Container! {
     let root = "/work/" + rootPath
     withOutsideDirectories
       .withDirectory(root, seeded.directory(rootPath, exclude: [".git", "vendor", "sdk"] + excludedPatterns, gitignore: true))
+      .withDirectory(root, seeded.directory(rootPath, include: ["composer.lock"]))
       .withDirectory(root + "/sdk", sdk)
       .withWorkdir(root)
   }
@@ -527,6 +530,15 @@ type Mod {
   """
   let wiresSdkRepository: Boolean! {
     fileExists("composer.json") and contentsOf("composer.json").contains("\"dagger/module-clients\"") == false
+  }
+
+  """
+  Whether the module has a composer.lock that .gitignore keeps, as the engine
+  loads it.
+  """
+  let lockKept: Boolean! {
+    let lock = modulePath("composer.lock")
+    fileExists("composer.lock") and ws.directory("/", include: [lock], gitignore: true).exists(lock)
   }
 
   """
@@ -639,9 +651,9 @@ type Mod {
   Any rule can match a file under sdk/, such as /sdk/generated/ or bin/, so unless
   only vendor rules follow a re-inclusion of both sdk/ and its contents, it is
   appended again: Git cannot re-include a file while its parent stays excluded. A
-  later rule overrides an earlier one, so the user's rules stay as they are. Only
-  this file is read: an ignore rule above the module still applies, as the README
-  says.
+  later rule overrides an earlier one, so the user's rules stay as they are. The
+  same goes for the module's composer.lock, which a rule above the module, such
+  as the composer.lock of a PHP library, hides from the engine.
   """
   let withGitVisibility(target: Workspace!): Workspace! {
     let existing = if (fileExists(".gitignore")) { contentsOf(".gitignore") } else { "" }
@@ -656,9 +668,15 @@ type Mod {
         rules + [line]
       }
     }
-    let sdkMayBeHidden = rulesAfterInclusion.filter { line => vendorRules.contains(line) == false }.length > 0
+    let lockRule = "!/composer.lock"
+    let sdkMayBeHidden = rulesAfterInclusion.filter { line => vendorRules.contains(line) == false and line != lockRule }.length > 0
     let vendorIgnored = lines.filter { line => vendorRules.contains(line) }.length > 0
-    let added = (if (vendorIgnored) { "" } else { "/vendor/\n" }) + (if (sdkMayBeHidden) { "!/sdk/\n!/sdk/**\n" } else { "" })
+    let rulesAfterLock = lines.reduce([] :: [String!]!) { rules, line =>
+      if (line == lockRule) { [] :: [String!]! } else { rules + [line] }
+    }
+    let harmlessToLock = vendorRules + ["!/sdk/", "!/sdk/**"]
+    let lockRuled = lines.contains(lockRule) and rulesAfterLock.filter { line => harmlessToLock.contains(line) == false }.length == 0
+    let added = (if (vendorIgnored) { "" } else { "/vendor/\n" }) + (if (sdkMayBeHidden) { "!/sdk/\n!/sdk/**\n" } else { "" }) + (if (lockKept or lockRuled) { "" } else { lockRule + "\n" })
     if (added == "") {
       target
     } else {
