@@ -5,31 +5,36 @@ declare(strict_types=1);
 namespace Dagger\Tests\Unit\Module;
 
 use Dagger\Client;
+use Dagger\Exception\RegistrationError;
 use Dagger\GraphQl\QueryBuilderChain;
 use Dagger\Id;
 use Dagger\Module\CallDispatcher;
 use Dagger\Module\ValueCodec;
+use Dagger\Tests\Unit\Module\Unsupported\RefusedRoles;
+use Dagger\ValueObject\DaggerFunction;
 use Generator;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use RuntimeException;
 
 #[Group('unit')]
 #[CoversClass(CallDispatcher::class)]
 class CallDispatcherTest extends TestCase
 {
-    private function dispatcher(): CallDispatcher
+    private function dispatcher(string $namespace = 'DaggerModule'): CallDispatcher
     {
         $client = self::createStub(Client::class);
         $client->method('loadObjectFromId')->willReturnCallback(
             static fn(string $class, Id $id) => new $class($client, new QueryBuilderChain()),
         );
 
-        return new CallDispatcher(ValueCodec::forClient($client));
+        return new CallDispatcher(ValueCodec::forClient($client), $namespace);
     }
 
     #[Test, DataProvider('provideCalls')]
@@ -59,6 +64,21 @@ class CallDispatcherTest extends TestCase
         yield 'a list with gaps stays a list' => ['["one","three"]', 'gaps', '{}'];
         yield 'void' => ['null', 'nothing', '{}'];
         yield 'scalars' => ['"linux\/arm64 {\"a\":1}"', 'scalars', '{"platform":"linux/arm64","json":"{\"a\":1}"}'];
+    }
+
+    #[Test]
+    #[TestWith(['check'])]
+    #[TestWith(['generate'])]
+    #[TestWith(['up'])]
+    #[TestWith(['agent'])]
+    public function itCallsAFunctionWhoseRoleGenerationRefuses(string $function): void
+    {
+        $dispatcher = $this->dispatcher(__NAMESPACE__ . '\\Unsupported');
+
+        self::assertSame('"x"', $dispatcher->call('RefusedRoles', '{}', $function, '{"name":"x"}'));
+
+        self::expectException(RegistrationError::class);
+        DaggerFunction::fromReflection(new ReflectionMethod(RefusedRoles::class, $function));
     }
 
     #[Test]

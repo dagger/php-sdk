@@ -36,6 +36,9 @@ Local changes to the vendored files:
   v1.0.0-beta.27, `validateObjectFunction`). Its test fixture,
   `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php`, drops its check that
   returns a `Container`.
+- `src/ValueObject/DaggerFunction.php` gains `returnTypeOf`, which reads the return
+  type without the rules of a role: `src/Module/CallDispatcher.php` uses it, so only
+  generation checks these rules.
 - `src/functions.php` requires `src/dag.php` when the file is there, which
   generation keeps only for a module with the global client, and disables the
   PSR-1 side-effects sniff that this `require_once` beside a function trips.

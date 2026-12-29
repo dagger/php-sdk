@@ -58,13 +58,7 @@ final readonly class DaggerFunction
      */
     public static function fromReflection(ReflectionMethod $method): self
     {
-        if ($method->getAttributes(Attribute\DaggerFunction::class) === []) {
-            throw new RuntimeException(sprintf(
-                'Method "%s" is not considered a dagger function without the %s attribute',
-                $method->getName(),
-                Attribute\DaggerFunction::class
-            ));
-        }
+        self::requireAttribute($method);
 
         $description = (current($method
             ->getAttributes(Attribute\Doc::class)) ?: null)
@@ -82,7 +76,7 @@ final readonly class DaggerFunction
             name: $constructor ? '' : $method->name,
             description: $constructor ? null : $description,
             arguments: $parameters,
-            returnType: $constructor ? new Type($method->getDeclaringClass()->name) : self::getReturnType($method),
+            returnType: $constructor ? new Type($method->getDeclaringClass()->name) : self::returnTypeOf($method),
             withCheck: $method->getAttributes(Attribute\Check::class) !== [],
             withGenerator: $method->getAttributes(Attribute\Generate::class) !== [],
             withUp: $method->getAttributes(Attribute\Up::class) !== [],
@@ -90,9 +84,11 @@ final readonly class DaggerFunction
         );
     }
 
-    private static function getReturnType(
-        ReflectionMethod $method
-    ): ListOfType|Type {
+    /** Reads the return type alone, for a call: only generation checks the rules of a role. */
+    public static function returnTypeOf(ReflectionMethod $method): ListOfType|Type
+    {
+        self::requireAttribute($method);
+
         $type = $method->getReturnType() ?? throw new RuntimeException(sprintf(
             'DaggerFunction "%s" cannot be supported without a return type',
             $method->name,
@@ -114,6 +110,17 @@ final readonly class DaggerFunction
         }
 
         return Type::fromReflection($type);
+    }
+
+    private static function requireAttribute(ReflectionMethod $method): void
+    {
+        if ($method->getAttributes(Attribute\DaggerFunction::class) === []) {
+            throw new RuntimeException(sprintf(
+                'Method "%s" is not considered a dagger function without the %s attribute',
+                $method->getName(),
+                Attribute\DaggerFunction::class
+            ));
+        }
     }
 
     private function validateRole(

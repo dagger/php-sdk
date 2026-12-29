@@ -74,7 +74,7 @@ final readonly class CallDispatcher
         }
 
         $method = $class->getMethod($functionName);
-        $function = DaggerFunction::fromReflection($method);
+        $returnType = DaggerFunction::returnTypeOf($method);
         $receiver = $this->codec->decode(
             self::decodeObjectText($receiverValue, 'receiverValue'),
             new Type($class->name),
@@ -82,7 +82,7 @@ final readonly class CallDispatcher
 
         return $this->codec->encode(
             $method->invokeArgs($receiver, $this->arguments($method, $values)),
-            $function->returnType,
+            $returnType,
         );
     }
 
