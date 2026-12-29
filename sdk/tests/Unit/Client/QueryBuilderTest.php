@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Dagger\Tests\Unit\Client;
 
 use Dagger\Client\AbstractInputObject;
+use Dagger\Client\IdAble;
 use Dagger\Client\QueryBuilder;
+use Dagger\Id;
+use Dagger\NetworkProtocol;
+use Dagger\Platform;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,5 +41,63 @@ class QueryBuilderTest extends TestCase
             "query { withExec(arg: $literal args: [\"echo\", $literal] input: {value: $literal}) }",
             (string) $query,
         );
+    }
+
+    #[Test]
+    public function itWritesAnObjectInAListAsItsId(): void
+    {
+        $file = new class implements IdAble {
+            public function id(): Id
+            {
+                return new Id('file-id');
+            }
+        };
+
+        $query = (new QueryBuilder('withFiles'))
+            ->setArgument('sources', [$file, $file])
+            ->setArgument('nested', [[$file]])
+            ->getQuery();
+
+        self::assertSame(
+            'query { withFiles(sources: ["file-id", "file-id"] nested: [["file-id"]]) }',
+            (string) $query,
+        );
+    }
+
+    #[Test]
+    public function itWritesAScalarInAListOrAnInputObjectAsAString(): void
+    {
+        $platform = new Platform('linux/amd64');
+        $input = new class ($platform) extends AbstractInputObject {
+            public function __construct(public Platform $platform)
+            {
+            }
+        };
+
+        $query = (new QueryBuilder('build'))
+            ->setArgument('platforms', [$platform])
+            ->setArgument('input', $input)
+            ->getQuery();
+
+        self::assertSame(
+            'query { build(platforms: ["linux/amd64"] input: {platform: "linux/amd64"}) }',
+            (string) $query,
+        );
+    }
+
+    #[Test]
+    public function itWritesAnEnumInAnInputObjectAsItsName(): void
+    {
+        $input = new class (NetworkProtocol::TCP) extends AbstractInputObject {
+            public function __construct(public NetworkProtocol $protocol)
+            {
+            }
+        };
+
+        $query = (new QueryBuilder('up'))
+            ->setArgument('ports', [$input])
+            ->getQuery();
+
+        self::assertSame('query { up(ports: [{protocol: TCP}]) }', (string) $query);
     }
 }

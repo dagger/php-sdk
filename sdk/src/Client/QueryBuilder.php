@@ -11,14 +11,6 @@ class QueryBuilder extends GqlQueryBuilder
 {
     public function setArgument(string $argumentName, $argumentValue): QueryBuilder|AbstractQueryBuilder
     {
-        if ($argumentValue instanceof IdAble) {
-            $argumentValue = $argumentValue->id();
-        }
-
-        if ($argumentValue instanceof AbstractScalar) {
-            $argumentValue = $argumentValue->getValue();
-        }
-
         return parent::setArgument($argumentName, self::stringLiterals($argumentValue));
     }
 
@@ -30,6 +22,8 @@ class QueryBuilder extends GqlQueryBuilder
     public static function stringLiterals(mixed $value): mixed
     {
         return match (true) {
+            $value instanceof IdAble => self::stringLiterals($value->id()),
+            $value instanceof AbstractScalar => self::stringLiterals($value->getValue()),
             is_string($value) => new RawObject(json_encode(
                 $value,
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
