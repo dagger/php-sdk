@@ -1262,6 +1262,14 @@ type E2e {
   }
 
   """
+  The dependencies the PHP library declares are the ones it uses.
+  """
+  pub sdkDependenciesCheck(ws: Workspace!): Void @check {
+    sdkLibrary(ws).withExec(["vendor/bin/composer-dependency-analyser"]).sync
+    null
+  }
+
+  """
   The Composer metadata and PSR-4 layout of the PHP library.
   """
   pub sdkComposerCheck(ws: Workspace!): Void @check {
