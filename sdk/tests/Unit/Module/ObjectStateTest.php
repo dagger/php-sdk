@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Tests\Unit\Module;
 
+use ArrayIterator;
 use Dagger\Client;
 use Dagger\Directory;
 use Dagger\GraphQl\QueryBuilderChain;
@@ -14,6 +15,7 @@ use Dagger\Tests\Unit\Module\State\Accessors;
 use Dagger\Tests\Unit\Module\State\Blank;
 use Dagger\Tests\Unit\Module\State\Build;
 use Dagger\Tests\Unit\Module\State\Node;
+use Dagger\Tests\Unit\Module\State\Paths;
 use Dagger\Tests\Unit\Module\State\Untyped;
 use Dagger\Tests\Unit\Module\State\Version;
 use Dagger\ValueObject\Type;
@@ -53,6 +55,7 @@ class ObjectStateTest extends TestCase
         yield 'nested plain objects' => [new Build('one', new Version('2', new Version('1')))];
         yield 'list of a parent' => [(new Build('one'))->withModes([Mode::Fast, Mode::Slow])];
         yield 'list of a plain object' => [new Build('one', self::versionWithLists())];
+        yield 'iterable object' => [self::nestedPaths()];
         yield 'object without properties' => [new Blank()];
         yield 'accessors of another type' => [new Accessors()];
 
@@ -64,6 +67,8 @@ class ObjectStateTest extends TestCase
                 'numeric string of a union' => ['id' => '12'],
                 'whole float of a union' => ['size' => 2.0],
                 'object of a union' => ['base' => new Version('1')],
+                'text of a union that names an enum case' => ['label' => 'Fast'],
+                'built-in iterator' => ['steps' => new ArrayIterator(['a'])],
                 'text of a union' => ['base' => 'scratch'],
                 'enum' => ['mode' => Mode::Slow],
                 'scalar' => ['platform' => new Platform('linux/amd64')],
@@ -119,6 +124,8 @@ class ObjectStateTest extends TestCase
                 'id' => 0,
                 'size' => 0,
                 'base' => null,
+                'label' => null,
+                'steps' => null,
                 'mode' => null,
                 'platform' => null,
                 'source' => 'the-id',
@@ -303,6 +310,14 @@ class ObjectStateTest extends TestCase
         $version->next->modes = [Mode::Fast];
 
         return $version;
+    }
+
+    private static function nestedPaths(): Paths
+    {
+        $paths = new Paths('/src', ['a', 'b']);
+        $paths->nested = new Paths('/other', []);
+
+        return $paths;
     }
 
     private static function negativeInterval(): DateInterval

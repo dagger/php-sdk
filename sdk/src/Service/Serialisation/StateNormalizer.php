@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Dagger\Service\Serialisation;
 
+use ArrayIterator;
+use ArrayObject;
 use ReflectionClass;
 use ReflectionObject;
 use ReflectionProperty;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
+use Traversable;
 
 /** Saves the properties of an object, whatever their visibility, and restores them without its constructor. */
 final class StateNormalizer extends AbstractObjectNormalizer
@@ -25,6 +28,13 @@ final class StateNormalizer extends AbstractObjectNormalizer
     public function getSupportedTypes(?string $format): array
     {
         return ['object' => true];
+    }
+
+    /** The module's iterable objects have a state too, while a built-in one is only its elements. */
+    public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
+    {
+        return is_object($data)
+            && (!$data instanceof Traversable || !(new ReflectionClass($data))->isInternal());
     }
 
     /** A private property of a parent is found too, and a static one is no state of the object. */
@@ -57,7 +67,9 @@ final class StateNormalizer extends AbstractObjectNormalizer
         array|bool $allowedAttributes,
         ?string $format = null,
     ): object {
-        return $reflectionClass->newInstanceWithoutConstructor();
+        return in_array($class, [ArrayIterator::class, ArrayObject::class], true)
+            ? new $class($data)
+            : $reflectionClass->newInstanceWithoutConstructor();
     }
 
     protected function extractAttributes(object $object, ?string $format = null, array $context = []): array

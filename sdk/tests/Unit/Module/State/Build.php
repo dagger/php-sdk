@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Tests\Unit\Module\State;
 
+use ArrayIterator;
 use Dagger\Attribute;
 use Dagger\Directory;
 use Dagger\Platform;
@@ -26,6 +27,10 @@ final class Build extends AbstractBuild
     public int|float $size = 0;
 
     public Version|string|null $base = null;
+
+    public Mode|string|null $label = null;
+
+    public ?ArrayIterator $steps = null;
 
     public ?Mode $mode = null;
 

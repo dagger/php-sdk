@@ -19,6 +19,7 @@ use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionProperty;
+use ReflectionUnionType;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Normalizer\DateIntervalNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
@@ -154,11 +155,12 @@ final readonly class ValueCodec
         foreach (array_keys($state) as $name) {
             $property = StateNormalizer::property($class, (string) $name);
             $type = $property === null ? null : self::structuralType($property);
-            if ($type === null) {
+            if ($type === null && !self::isTextOfUnion($state[$name], $property)) {
                 continue;
             }
 
-            $decoded[] = [$name, $property->getDeclaringClass()->getName(), $this->decode($state[$name], $type)];
+            $value = $type === null ? $state[$name] : $this->decode($state[$name], $type);
+            $decoded[] = [$name, $property->getDeclaringClass()->getName(), $value];
             unset($state[$name]);
         }
 
@@ -171,6 +173,16 @@ final readonly class ValueCodec
         }
 
         return $object;
+    }
+
+    /** Text in a union that takes a string stays one, though an enum, an ID or a date is also saved as text. */
+    private static function isTextOfUnion(mixed $value, ?ReflectionProperty $property): bool
+    {
+        $type = $property?->getType();
+
+        return is_string($value)
+            && $type instanceof ReflectionUnionType
+            && in_array('string', array_map(strval(...), $type->getTypes()), true);
     }
 
     private static function structuralType(ReflectionProperty $property): ListOfType|Type|null

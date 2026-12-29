@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3407952c611185ab7766d2c15194132e",
+    "content-hash": "97e6213ef67968c48fbf82d273346e81",
     "packages": [
         {
             "name": "carnage/php-graphql-client",

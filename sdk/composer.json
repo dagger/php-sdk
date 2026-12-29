@@ -15,7 +15,7 @@
         "symfony/console": "^7.3.4",
         "symfony/property-access": "^7.4 || ^8.0",
         "symfony/property-info": "^7.4 || ^8.0",
-        "symfony/serializer": "^7.4 || ^8.0",
+        "symfony/serializer": "^7.4.27 || ~8.1.15 || ^8.2.2",
         "symfony/type-info": "^7.4 || ^8.0",
         "webonyx/graphql-php": "^15.24"
     },
