@@ -39,6 +39,11 @@ Local changes to the vendored files:
 - `src/functions.php` requires `src/dag.php` when the file is there, which
   generation keeps only for a module with the global client, and disables the
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
+- `src/Connection/CliDownloader.php` inflates the CLI archive to a temporary tar and
+  copies the binary out of it. Upstream opens the archive through `phar://`, which
+  inflates it in memory and exceeds PHP's default `memory_limit` of 128M. It also
+  fails when the binary cannot be extracted, where upstream installs an empty file.
+  `tests/Unit/Connection/CliFallbackTest.php` covers both.
 - `composer.json` autoloads the `DaggerModule` namespace of the test fixtures for
   development.
 - `src/Client/QueryBuilder.php` and `src/Client/AbstractInputObject.php` write each
