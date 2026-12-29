@@ -30,6 +30,8 @@ final class Build extends AbstractBuild
 
     public Mode|string|null $label = null;
 
+    public Version|array|null $tags = null;
+
     public ?ArrayIterator $steps = null;
 
     public ?Mode $mode = null;

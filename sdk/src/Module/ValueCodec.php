@@ -155,7 +155,7 @@ final readonly class ValueCodec
         foreach (array_keys($state) as $name) {
             $property = StateNormalizer::property($class, (string) $name);
             $type = $property === null ? null : self::structuralType($property);
-            if ($type === null && !self::isTextOfUnion($state[$name], $property)) {
+            if ($type === null && !self::isBuiltinOfUnion($state[$name], $property)) {
                 continue;
             }
 
@@ -175,14 +175,14 @@ final readonly class ValueCodec
         return $object;
     }
 
-    /** Text in a union that takes a string stays one, though an enum, an ID or a date is also saved as text. */
-    private static function isTextOfUnion(mixed $value, ?ReflectionProperty $property): bool
+    /** Text or an array stays one in a union that takes it, though an enum, an ID or an object is saved alike. */
+    private static function isBuiltinOfUnion(mixed $value, ?ReflectionProperty $property): bool
     {
         $type = $property?->getType();
 
-        return is_string($value)
+        return (is_string($value) || is_array($value))
             && $type instanceof ReflectionUnionType
-            && in_array('string', array_map(strval(...), $type->getTypes()), true);
+            && in_array(get_debug_type($value), array_map(strval(...), $type->getTypes()), true);
     }
 
     private static function structuralType(ReflectionProperty $property): ListOfType|Type|null
