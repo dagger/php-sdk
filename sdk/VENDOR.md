@@ -41,7 +41,8 @@ Local changes to the vendored files:
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
 - `composer.json` autoloads the `DaggerModule` namespace of the test fixtures for
   development.
-- `src/Client/QueryBuilder.php` and `src/Client/AbstractInputObject.php` write each
+- `src/Client/QueryBuilder.php` and `src/Client/AbstractInputObject.php` write an
+  object as its ID, a custom scalar as its value, an enum as its name and each
   string argument, also in a list or an input object, as a JSON string literal. The
   GraphQL client writes a string with a newline as a raw block string, and the
   engine rejects a control character such as ESC in it.
@@ -61,8 +62,7 @@ not the upstream tree's tooling files.
 
 `phpstan.dist.neon` differs from the upstream file: it also analyses `tests/Unit/Module/`.
 The baseline holds the two errors that upstream records in `src/Client/`. Apart
-from `serve` and the escaping of string arguments, `src/Client/` is unchanged from
-upstream.
+from `serve` and the writing of arguments, `src/Client/` is unchanged from upstream.
 
 `generated/` is not committed. `Mod` generates it for each module from the schema
 of `PhpSDK.targetEngineVersion`, and the e2e module generates it for the unit

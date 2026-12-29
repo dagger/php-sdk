@@ -2,6 +2,7 @@
 
 namespace Dagger\Client;
 
+use BackedEnum;
 use GraphQL\Util\StringLiteralFormatter;
 use Stringable;
 
@@ -26,7 +27,7 @@ abstract class AbstractInputObject implements Stringable
 
             $value = QueryBuilder::stringLiterals($value);
             // Convert argument values to graphql string literal equivalent
-            if (is_scalar($value)) {
+            if (is_scalar($value) || $value instanceof BackedEnum) {
                 // Convert scalar value to its literal in graphql
                 $value = StringLiteralFormatter::formatValueForRHS($value);
             } elseif (is_array($value)) {
