@@ -521,7 +521,8 @@ Generation fails, and applies none of its changes, in these cases:
 A PHP program that does not use this SDK's generation installs two Composer
 packages:
 
-- `dagger/dagger`: the library, `sdk/src/`, without API classes.
+- `dagger/dagger`: the library, `sdk/src/`, without API classes or the code
+  generator.
 - `dagger/clients-core`: the core client, generated for one Dagger release. It
   requires `dagger/dagger` at exactly the same version.
 
