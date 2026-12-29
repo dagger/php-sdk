@@ -9,6 +9,7 @@ use Dagger\Client;
 use Dagger\Client\IdAble;
 use Dagger\Id;
 use Dagger\Json;
+use Dagger\Service\PropertyHooks;
 use Dagger\Service\Serialisation;
 use Dagger\TypeDefKind;
 use Dagger\ValueObject\ListOfType;
@@ -148,11 +149,11 @@ final readonly class ValueCodec
         foreach ((new ReflectionClass($class))->getProperties() as $property) {
             $name = $property->getName();
             $type = array_key_exists($name, $state) ? self::structuralType($property) : null;
-            if ($type === null) {
+            if ($type === null || PropertyHooks::areVirtual($property)) {
                 continue;
             }
 
-            $decoded[] = [$name, $property->getDeclaringClass()->getName(), $this->decode($state[$name], $type)];
+            $decoded[] = [$property, $this->decode($state[$name], $type)];
             unset($state[$name]);
         }
 
@@ -161,10 +162,16 @@ final readonly class ValueCodec
             $class,
         );
 
-        foreach ($decoded as [$name, $declaringClass, $value]) {
+        foreach ($decoded as [$property, $value]) {
+            if (PropertyHooks::exist($property)) {
+                $property->setRawValue($object, $value);
+                continue;
+            }
+
+            $name = $property->getName();
             \Closure::bind(function () use ($name, $value): void {
                 $this->$name = $value;
-            }, $object, $declaringClass)();
+            }, $object, $property->getDeclaringClass()->getName())();
         }
 
         return $object;

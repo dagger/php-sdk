@@ -31,4 +31,12 @@ final class Invalid extends \RuntimeException implements RegistrationError
             Agents must require one non-null LLM, the base they extend, and take no other LLM.
             TEXT);
     }
+
+    public static function writeOnlyProperty(string $propertyName): self
+    {
+        return new self(<<<TEXT
+            '$propertyName' is exposed, but it only has a set hook.
+            Give it a get hook, or remove #[DaggerFunction].
+            TEXT);
+    }
 }

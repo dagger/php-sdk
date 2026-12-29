@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Dagger\Module;
 
 use Dagger\Attribute;
+use Dagger\Service\PropertyHooks;
 use Dagger\ValueObject\Argument;
 use Dagger\ValueObject\DaggerFunction;
 use Dagger\ValueObject\Type;
 use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionProperty;
 
 final readonly class CallDispatcher
 {
@@ -67,6 +69,14 @@ final readonly class CallDispatcher
         string $functionName,
         array $values,
     ): string {
+        $property = self::exposedGetHook($class, $functionName);
+        if ($property !== null) {
+            return $this->codec->encode(
+                $property->getValue($this->receiver($class, $receiverValue)),
+                DaggerFunction::fromProperty($property)->returnType,
+            );
+        }
+
         if (!$class->hasMethod($functionName)) {
             throw new InvalidArgumentException(
                 "$class->name has no function $functionName; run dagger generate",
@@ -75,15 +85,34 @@ final readonly class CallDispatcher
 
         $method = $class->getMethod($functionName);
         $function = DaggerFunction::fromReflection($method);
-        $receiver = $this->codec->decode(
+
+        return $this->codec->encode(
+            $method->invokeArgs($this->receiver($class, $receiverValue), $this->arguments($method, $values)),
+            $function->returnType,
+        );
+    }
+
+    private function receiver(ReflectionClass $class, ?string $receiverValue): object
+    {
+        return $this->codec->decode(
             self::decodeObjectText($receiverValue, 'receiverValue'),
             new Type($class->name),
         );
+    }
 
-        return $this->codec->encode(
-            $method->invokeArgs($receiver, $this->arguments($method, $values)),
-            $function->returnType,
-        );
+    private static function exposedGetHook(ReflectionClass $class, string $name): ?ReflectionProperty
+    {
+        if (!$class->hasProperty($name)) {
+            return null;
+        }
+
+        $property = $class->getProperty($name);
+
+        return $property->isPublic()
+            && PropertyHooks::haveGet($property)
+            && $property->getAttributes(Attribute\DaggerFunction::class) !== []
+            ? $property
+            : null;
     }
 
     /**
