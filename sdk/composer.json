@@ -8,12 +8,15 @@
     "require": {
         "php": ">=8.2",
         "carnage/php-graphql-client": "^1.15.0",
-        "jms/serializer": "^3.32.5",
         "nette/php-generator": "^4.2.0",
         "psr/log": "^3.0.2",
         "roave/better-reflection": "^6.65",
         "symfony/process": "^7.3.4",
         "symfony/console": "^7.3.4",
+        "symfony/property-access": "^7.4 || ^8.0",
+        "symfony/property-info": "^7.4 || ^8.0",
+        "symfony/serializer": "^7.4.27 || ~8.1.15 || ^8.2.2",
+        "symfony/type-info": "^7.4 || ^8.0",
         "webonyx/graphql-php": "^15.24"
     },
     "autoload": {
