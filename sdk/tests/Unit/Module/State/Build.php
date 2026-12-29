@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dagger\Tests\Unit\Module\State;
+
+use Dagger\Attribute;
+use Dagger\Directory;
+use Dagger\Platform;
+use DaggerModule\Mode;
+use DateInterval;
+use DateTime;
+use DateTimeImmutable;
+
+#[Attribute\DaggerObject]
+final class Build extends AbstractBuild
+{
+    public static int $built = 0;
+
+    public readonly string $title;
+
+    public float $ratio = 0.5;
+
+    public int|string $id = 0;
+
+    public ?Mode $mode = null;
+
+    public ?Platform $platform = null;
+
+    public ?Directory $source = null;
+
+    public ?DateTimeImmutable $startedAt = null;
+
+    public ?DateTime $endedAt = null;
+
+    public ?DateInterval $timeout = null;
+
+    public ?Blank $blank = null;
+
+    /** @param string $title a constructor that runs again would decorate it twice */
+    public function __construct(
+        string $title,
+        private readonly ?Version $version = null,
+        private bool $cached = false,
+    ) {
+        $this->title = "* $title";
+    }
+
+    public function version(): ?Version
+    {
+        return $this->version;
+    }
+
+    public function isCached(): bool
+    {
+        return $this->cached;
+    }
+}
