@@ -16,9 +16,11 @@ if (file_exists(__DIR__.'/../../../autoload.php')) {
 
 $console = new Application();
 
-$console->add(new CodegenCommand());
+$console->addCommands([
+    new CodegenCommand(),
+    new SchemaGeneratorCommand(),
+    new GenerateModuleClassnameCommand(),
+]);
 $console->setDefaultCommand('dagger:codegen');
-$console->add(new SchemaGeneratorCommand());
-$console->add(new GenerateModuleClassnameCommand());
 
 $console->run();

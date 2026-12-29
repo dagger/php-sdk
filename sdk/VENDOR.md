@@ -41,6 +41,9 @@ Local changes to the vendored files:
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
 - `composer.json` autoloads the `DaggerModule` namespace of the test fixtures for
   development.
+- `composer.json` also accepts Symfony 8 for `symfony/process` and
+  `symfony/console`. `scripts/codegen.php` registers its commands with
+  `addCommands()`, as Symfony 8 has no `Application::add()`.
 - `src/Client/QueryBuilder.php` and `src/Client/AbstractInputObject.php` write each
   string argument, also in a list or an input object, as a JSON string literal. The
   GraphQL client writes a string with a newline as a raw block string, and the
