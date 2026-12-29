@@ -88,34 +88,29 @@ class CliDownloader implements LoggerAwareInterface
 
     private function getArch(): string
     {
-        $uname = php_uname('m');
+        $machine = strtolower($this->getMachine());
 
-        if (str_contains($uname, 'x86_64') || str_contains($uname, 'amd64')) {
-            return 'amd64';
-        } elseif (str_contains($uname, 'x86')) {
-            return 'x86';
-        } elseif (str_contains($uname, 'arm')) {
-            return 'armv7';
-        } elseif (str_contains($uname, 'aarch64')) {
-            return 'arm64';
-        } else {
-            return 'unknown';
-        }
+        return match ($machine) {
+            'x86_64', 'amd64' => 'amd64',
+            'aarch64', 'arm64' => 'arm64',
+            'armv7l', 'armv8l' => 'armv7',
+            default => $machine,
+        };
     }
 
     private function getOs(): string
     {
-        $os = strtolower(PHP_OS);
+        return strtolower($this->getOsFamily());
+    }
 
-        if (str_contains($os, 'win')) {
-            return 'windows';
-        } elseif (str_contains($os, 'linux')) {
-            return 'linux';
-        } elseif (str_contains($os, 'darwin')) {
-            return 'darwin';
-        } else {
-            return 'unknown';
-        }
+    protected function getOsFamily(): string
+    {
+        return PHP_OS_FAMILY;
+    }
+
+    protected function getMachine(): string
+    {
+        return php_uname('m');
     }
 
     private function getExpectedChecksum(string $daggerVersion, string $archiveName): string

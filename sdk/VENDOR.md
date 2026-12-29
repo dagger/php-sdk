@@ -45,6 +45,9 @@ Local changes to the vendored files:
   string argument, also in a list or an input object, as a JSON string literal. The
   GraphQL client writes a string with a newline as a raw block string, and the
   engine rejects a control character such as ESC in it.
+- `src/Connection/CliDownloader.php` names the CLI archive from `PHP_OS_FAMILY` and
+  the exact machine name. Upstream reads `Darwin` as Windows, because it contains
+  `win`, and `arm64` as `armv7`.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
@@ -52,7 +55,8 @@ Local changes to the vendored files:
 Files this repository adds, which have no counterpart in dagger/dagger:
 
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
-  `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
+  `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/`,
+  `tests/Unit/Connection/CliDownloaderTest.php` and this file.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
