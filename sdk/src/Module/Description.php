@@ -28,8 +28,11 @@ final readonly class Description
         // write the same bytes.
         usort($found, static fn($a, $b) => strcmp($a->name, $b->name));
 
+        $objects = array_values(array_filter($found, static fn($d) => $d instanceof DaggerObject));
+        array_walk($objects, SignatureCheck::check(...));
+
         return new self(
-            array_values(array_filter($found, static fn($d) => $d instanceof DaggerObject)),
+            $objects,
             array_values(array_filter($found, static fn($d) => $d instanceof DaggerEnum)),
         );
     }

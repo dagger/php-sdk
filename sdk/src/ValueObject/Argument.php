@@ -6,7 +6,6 @@ namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
 use Dagger\Client\IdAble;
-use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Exception\UnsupportedType;
 use Dagger\Json;
@@ -54,23 +53,10 @@ final readonly class Argument
             ->getAttributes(Attribute\Ignore::class)) ?: null)
             ?->newInstance();
 
-        $argumentType = self::getType($parameter);
-
-        if ($argumentType->nullable && $parameter->isVariadic()) {
-            throw Invalid::nullableVariadic($parameter->getDeclaringFunction()->getName(), $parameter->name);
-        }
-
-        if ($argumentType->nullable && !$parameter->isOptional() && $defaultPathAttribute === null) {
-            throw Invalid::nullableWithoutDefault(
-                $parameter->getDeclaringFunction()->getName(),
-                $parameter->name,
-            );
-        }
-
         return new self(
             name: $parameter->name,
             description: $description ?? '',
-            type: $argumentType,
+            type: self::getType($parameter),
             default: self::getDefault($parameter),
             defaultPath: $defaultPathAttribute?->path,
             ignore: $ignoreAttribute?->ignore,

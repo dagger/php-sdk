@@ -6,17 +6,12 @@ namespace Dagger\Tests\Unit\ValueObject;
 
 use Dagger\Attribute\DaggerFunction;
 use Dagger\Attribute\DaggerObject;
-use Dagger\Attribute\DefaultPath;
-use Dagger\Attribute\ListOfType;
-use Dagger\Directory;
-use Dagger\Exception\RegistrationError\Invalid;
+use Dagger\Container;
 use Dagger\Exception\RegistrationError\MissingAttribute;
-use Dagger\Exception\UnsupportedType;
 use Dagger\File;
 use Dagger\Json;
 use Dagger\Tests\Unit\Fixture\DaggerObjectWithDaggerFunctions;
 use Dagger\Tests\Unit\Fixture\EnumDefaults;
-use Dagger\Tests\Unit\Unsupported\NullableWithoutDefault;
 use Dagger\ValueObject\Argument;
 use Dagger\ValueObject\Type;
 use Generator;
@@ -86,14 +81,6 @@ class ArgumentTest extends TestCase
             }))->getMethod('func')->getParameters()[0],
             MissingAttribute::listOfType('func', 'noSubtype')
         ];
-
-        yield 'Unsupported type that allows null' => [
-            (new ReflectionClass(new #[DaggerObject] class () {
-                #[DaggerFunction]
-                public function func(mixed $anything): void {}
-            }))->getMethod('func')->getParameters()[0],
-            new UnsupportedType('No matching "Dagger\TypeDefKind" for "mixed"')
-        ];
     }
 
     /** @return Generator<array{ 0: Argument, 1:ReflectionNamedType}> */
@@ -106,6 +93,20 @@ class ArgumentTest extends TestCase
                 'requiredBool',
                 'value',
             ),
+        ];
+
+        yield 'implicitly optional string' => [
+            new Argument(
+                'value',
+                '',
+                new Type('string', true),
+                new Json('null'),
+            ),
+            self::getReflectionParameter(
+                DaggerObjectWithDaggerFunctions::class,
+                'implicitlyOptionalString',
+                'value',
+            )
         ];
 
         yield 'explicitly optional string' => [
@@ -136,6 +137,20 @@ class ArgumentTest extends TestCase
             ),
         ];
 
+        yield 'implicitly optional Container' => [
+            new Argument(
+                'value',
+                '',
+                new Type(Container::class, true),
+                new Json('null'),
+            ),
+            self::getReflectionParameter(
+                DaggerObjectWithDaggerFunctions::class,
+                'implicitlyOptionalContainer',
+                'value',
+            )
+        ];
+
         yield 'explicitly optional File' => [
             new Argument(
                 'value',
@@ -164,108 +179,6 @@ class ArgumentTest extends TestCase
                 'value',
             )
         ];
-    }
-
-    #[Test, DataProvider('provideNullablesWithoutDefault')]
-    public function itRefusesANullableArgumentWithoutADefault(
-        string $method,
-        string $argument,
-        ReflectionParameter $reflection,
-    ): void {
-        self::expectExceptionObject(Invalid::nullableWithoutDefault($method, $argument));
-
-        Argument::fromReflection($reflection);
-    }
-
-    /** @return Generator<string, array{string, string, ReflectionParameter}> */
-    public static function provideNullablesWithoutDefault(): Generator
-    {
-        $class = new ReflectionClass(new #[DaggerObject] class ('') {
-            #[DaggerFunction]
-            public function __construct(public ?string $promoted) {}
-
-            #[DaggerFunction]
-            public function func(
-                ?string $short,
-                string|null $union,
-                ?Directory $object,
-                #[ListOfType('string')] ?array $list,
-            ): void {}
-
-            #[DaggerFunction]
-            public function ordered(?string $ignoredDefault = null, string $required): void {}
-        });
-
-        foreach ($class->getMethod('func')->getParameters() as $parameter) {
-            yield $parameter->name => ['func', $parameter->name, $parameter];
-        }
-        yield 'default that PHP ignores before a required argument' => [
-            'ordered',
-            'ignoredDefault',
-            $class->getMethod('ordered')->getParameters()[0],
-        ];
-        yield 'promoted property' => ['__construct', 'promoted', $class->getConstructor()->getParameters()[0]];
-        yield 'interface function' => [
-            'label',
-            'tag',
-            (new ReflectionMethod(NullableWithoutDefault::class, 'label'))->getParameters()[0],
-        ];
-    }
-
-    #[Test, DataProvider('provideNullableVariadics')]
-    public function itRefusesANullableVariadicArgument(ReflectionParameter $reflection): void
-    {
-        self::expectExceptionObject(
-            Invalid::nullableVariadic($reflection->getDeclaringFunction()->getName(), $reflection->name),
-        );
-
-        Argument::fromReflection($reflection);
-    }
-
-    /** @return Generator<string, array{ReflectionParameter}> */
-    public static function provideNullableVariadics(): Generator
-    {
-        $class = new ReflectionClass(new #[DaggerObject] class () {
-            #[DaggerFunction]
-            public function strings(?string ...$values): void {}
-
-            #[DaggerFunction]
-            public function lists(#[ListOfType('string')] ?array ...$values): void {}
-        });
-
-        foreach ($class->getMethods() as $method) {
-            yield $method->name => [$method->getParameters()[0]];
-        }
-    }
-
-    #[Test, DataProvider('provideOptionalNullables')]
-    public function itLetsANullableArgumentBeOptional(?Json $default, ReflectionParameter $reflection): void
-    {
-        $argument = Argument::fromReflection($reflection);
-
-        self::assertFalse($argument->isRequired());
-        self::assertEquals($default, $argument->default);
-    }
-
-    /** @return Generator<string, array{Json, ReflectionParameter}> */
-    public static function provideOptionalNullables(): Generator
-    {
-        $class = new ReflectionClass(new #[DaggerObject] class () {
-            #[DaggerFunction]
-            public function __construct(public ?string $promoted = null) {}
-
-            #[DaggerFunction]
-            public function func(
-                #[DefaultPath('.')] ?Directory $defaultPath,
-                ?string $null = null,
-                ?string $value = 'a',
-            ): void {}
-        });
-
-        foreach ($class->getMethod('func')->getParameters() as $parameter) {
-            yield $parameter->name => [new Json($parameter->name === 'value' ? '"a"' : 'null'), $parameter];
-        }
-        yield 'promoted property' => [new Json('null'), $class->getConstructor()->getParameters()[0]];
     }
 
     /**

@@ -274,7 +274,7 @@ class DaggerFunctionTest extends TestCase
             (new ReflectionClass(new #[DaggerObject] class () {
                 #[\Dagger\Attribute\DaggerFunction]
                 #[\Dagger\Attribute\Agent]
-                public function assist(?LLM $base = null): LLM {return new LLM();}
+                public function assist(?LLM $base): LLM {return new LLM();}
             }))->getMethod('assist'),
             Invalid::agentTakesOneBase('assist'),
         ];
@@ -371,6 +371,24 @@ class DaggerFunctionTest extends TestCase
             new ReflectionMethod(
                 DaggerObjectWithDaggerFunctions::class,
                 'annotatedString',
+            ),
+        ];
+
+        yield 'implicitly optional parameter' => [
+            new DaggerFunction(
+                'implicitlyOptionalContainer',
+                null,
+                [new Argument(
+                    'value',
+                    '',
+                    new Type(Container::class, true),
+                    new Json('null'),
+                )],
+                new Type('void'),
+            ),
+            new ReflectionMethod(
+                DaggerObjectWithDaggerFunctions::class,
+                'implicitlyOptionalContainer',
             ),
         ];
 

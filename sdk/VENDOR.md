@@ -36,13 +36,10 @@ Local changes to the vendored files:
   v1.0.0-beta.27, `validateObjectFunction`). Its test fixture,
   `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php`, drops its check that
   returns a `Container`.
-- `src/ValueObject/Argument.php` refuses a nullable argument that has neither a
-  default value nor `#[DefaultPath]`, which upstream makes optional, and a
-  nullable variadic argument. The errors are in
-  `src/Exception/RegistrationError/Invalid.php`. The fixture
-  `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php` and the tests of
-  `tests/Unit/ValueObject/` follow, with `tests/Unit/Unsupported/NullableWithoutDefault.php`
-  added.
+- `src/Exception/RegistrationError/Invalid.php` has the errors of
+  `src/Module/SignatureCheck.php`, which refuses, at generation, a nullable
+  argument that has neither a default value nor `#[DefaultPath]`, and a nullable
+  variadic argument. `src/ValueObject/Argument.php` still reads them as optional.
 - `src/functions.php` requires `src/dag.php` when the file is there, which
   generation keeps only for a module with the global client, and disables the
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
