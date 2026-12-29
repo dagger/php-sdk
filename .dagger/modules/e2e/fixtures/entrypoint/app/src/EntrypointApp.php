@@ -42,6 +42,13 @@ class EntrypointApp
     }
 
     #[Attribute\DaggerFunction]
+    #[Attribute\Deprecated('Use greet instead.')]
+    public function hello(#[Attribute\Deprecated] ?string $name = null): string
+    {
+        return 'hello ' . ($name ?? 'world');
+    }
+
+    #[Attribute\DaggerFunction]
     public function withLevel(Level $level): EntrypointApp
     {
         $this->levels[] = $level;

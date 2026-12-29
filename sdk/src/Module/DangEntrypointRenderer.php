@@ -90,11 +90,11 @@ final readonly class DangEntrypointRenderer
         $name = NormalizesClassName::trimLeadingNamespace($object->name);
         $isInterface = $object->isInterface();
         $lines = ['typeDef.' . ($isInterface ? 'withInterface' : 'withObject') . '(' . self::quote($name)
-            . self::option('description', $object->description) . ')'];
+            . self::option('description', $object->description) . self::deprecated($object->deprecated) . ')'];
 
         foreach ($object->daggerFields as $field) {
             $lines[] = '  .withField(' . self::quote($field->name) . ', ' . self::type($field->type, refuseInterfaces: true)
-                . self::option('description', $field->description) . ')';
+                . self::option('description', $field->description) . self::deprecated($field->deprecated) . ')';
         }
 
         foreach ($object->daggerFunctions as $function) {
@@ -128,7 +128,7 @@ final readonly class DangEntrypointRenderer
         foreach ($enum->cases as $case) {
             $lines[] = '  .withEnumMember(' . self::quote($case->name)
                 . self::option('value', $case->value)
-                . self::option('description', $case->description) . ')';
+                . self::option('description', $case->description) . self::deprecated($case->deprecated) . ')';
         }
 
         return $lines;
@@ -169,6 +169,10 @@ final readonly class DangEntrypointRenderer
             $lines[] = '  .withDescription(' . self::quote($function->description) . ')';
         }
 
+        if ($function->deprecated !== null) {
+            $lines[] = '  .withDeprecated(reason: ' . self::quote($function->deprecated) . ')';
+        }
+
         // Each role's property is named after the Dang call that registers it.
         foreach (['withCheck', 'withGenerator', 'withUp', 'withAgent'] as $role) {
             if ($function->$role) {
@@ -201,7 +205,7 @@ final readonly class DangEntrypointRenderer
             $line .= ', ignore: [' . implode(', ', array_map(self::quote(...), $argument->ignore)) . ']';
         }
 
-        return $line . ')';
+        return $line . self::deprecated($argument->deprecated) . ')';
     }
 
     private static function type(ListOfType|Type $type, bool $refuseInterfaces = false): string
@@ -252,6 +256,12 @@ final readonly class DangEntrypointRenderer
     private static function option(string $name, ?string $value): string
     {
         return $value === null || $value === '' ? '' : ", $name: " . self::quote($value);
+    }
+
+    /** An empty reason still deprecates: the engine then gives none. */
+    private static function deprecated(?string $reason): string
+    {
+        return $reason === null ? '' : ', deprecated: ' . self::quote($reason);
     }
 
     private static function quote(string $value): string

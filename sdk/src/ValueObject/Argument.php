@@ -6,6 +6,7 @@ namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
 use Dagger\Client\IdAble;
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Exception\UnsupportedType;
 use Dagger\Json;
@@ -22,6 +23,7 @@ final readonly class Argument
         public ?Json $default = null,
         public ?string $defaultPath = null,
         public ?array $ignore = null,
+        public ?string $deprecated = null,
     ) {
         if (!$type->nullable && $this->default == new Json('null')) {
             throw new RuntimeException(sprintf(
@@ -53,14 +55,29 @@ final readonly class Argument
             ->getAttributes(Attribute\Ignore::class)) ?: null)
             ?->newInstance();
 
-        return new self(
+        $deprecated = (current($parameter
+            ->getAttributes(Attribute\Deprecated::class)) ?: null)
+            ?->newInstance()
+            ?->reason;
+
+        $argument = new self(
             name: $parameter->name,
             description: $description ?? '',
             type: self::getType($parameter),
             default: self::getDefault($parameter),
             defaultPath: $defaultPathAttribute?->path,
             ignore: $ignoreAttribute?->ignore,
+            deprecated: $deprecated,
         );
+
+        if ($deprecated !== null && $argument->isRequired()) {
+            throw Invalid::deprecatesRequired(
+                $parameter->getDeclaringFunction()->getName(),
+                $parameter->getName(),
+            );
+        }
+
+        return $argument;
     }
 
     public function isRequired(): bool

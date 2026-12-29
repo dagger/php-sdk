@@ -7,9 +7,11 @@ namespace DaggerModule;
 use Dagger\Attribute;
 
 #[Attribute\DaggerObject]
+#[Attribute\Deprecated('Use Main instead.')]
 class Helper
 {
     #[Attribute\DaggerFunction]
+    #[Attribute\Deprecated('Use shout instead.')]
     public string $label;
 
     /** @var list<Mode> */

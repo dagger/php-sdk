@@ -91,11 +91,47 @@ a dependency through `Dagger\Clients\<Name>`; see [Module clients](#module-clien
 The `globalClient` setting has no effect with the published libraries. The global
 client is temporary: move the code to `core()`.
 
+## What a module exposes
+
+Dagger sees only what an attribute marks. PHP visibility is not enough: a public method
+or property without `#[DaggerFunction]` stays internal to the module.
+
+```php
+#[DaggerObject]
+class Image
+{
+    #[DaggerFunction]
+    public function __construct(
+        #[DaggerFunction] public string $tag = 'latest',
+        private string $registry = 'docker.io',
+    ) {
+    }
+
+    #[DaggerFunction]
+    public function reference(string $name, ?string $digest = null): string
+    {
+        return "{$this->registry}/{$name}:{$this->tag}" . ($digest === null ? '' : "@{$digest}");
+    }
+}
+```
+
+| PHP | Dagger | Command |
+| --- | --- | --- |
+| public method with `#[DaggerFunction]` | function | `dagger call reference --name=alpine` |
+| public property with `#[DaggerFunction]` | field, a value the caller reads | `dagger call tag` |
+| parameter of the main object's `__construct`, with `#[DaggerFunction]` on `__construct` | module argument | `dagger call --tag=3.24 reference --name=alpine` |
+
+A promoted property is a constructor argument, and also a field when it is public and has
+`#[DaggerFunction]`: `$tag` is both, `$registry` only an argument.
+
+An argument is optional when it has a default value, a nullable type or `#[DefaultPath]`.
+Unlike in PHP, `?string $digest` is optional even without `= null`: the SDK passes `null`.
+
 ## Function roles
 
 A role attribute next to `#[DaggerFunction]` registers the function for a CLI command. The
-SDK rejects a role function that does not match its row in the table. An argument is
-optional when it has a default value, a nullable type or `#[DefaultPath]`; others are required.
+SDK rejects a role function that does not match its row in the table.
+[What a module exposes](#what-a-module-exposes) says which arguments are required.
 
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
@@ -139,6 +175,79 @@ public function review(LLM $base): LLM
     return $base->withPrompt('Review the code in this module');
 }
 ```
+
+## Deprecation
+
+`#[Deprecated]` marks an object, a field, a function, an argument or an enum case as
+deprecated, with an optional reason. The engine records it in the module's types, and
+marks the function, field, argument or enum value in its GraphQL schema. The CLI shows no
+warning, and a deprecated function or argument still answers calls. The engine does not
+offer a deprecated function or field to an agent as a tool.
+
+With the attributes from `Dagger\Attribute`:
+```php
+#[DaggerObject, Deprecated('Use Builder instead.')]
+class LegacyBuilder
+{
+    #[DaggerFunction, Deprecated]
+    public string $tag = 'latest';
+
+    #[DaggerFunction, Deprecated('Use build instead.')]
+    public function make(#[Deprecated('Unused.')] ?string $target = null): Container
+    {
+        return core()->container()->from('alpine:' . $this->tag);
+    }
+}
+```
+
+What `#[Deprecated]` does depends on where it is:
+
+| On | Result |
+| --- | --- |
+| object, function, `__construct`, enum case | deprecated |
+| property that is a field | the field is deprecated |
+| optional argument | the argument is deprecated |
+| required argument | refused |
+| promoted property that is a field | the field and the argument are deprecated; refused when the argument is required |
+| enum or interface | refused: the engine cannot deprecate it. Deprecate its cases or functions instead |
+| method or property without `#[DaggerFunction]` | ignored, as Dagger does not see it |
+
+A required argument is refused because the caller could not act on the deprecation: they
+must keep passing it. The GraphQL specification forbids it too. To rename or remove one,
+make it optional first, then deprecate it:
+
+```php
+#[DaggerFunction]
+public function build(
+    ?string $tag = null,
+    #[Deprecated('Use tag instead.')] ?string $version = null,
+): Container {
+    return core()->container()->from('alpine:' . ($tag ?? $version ?? 'latest'));
+}
+```
+
+A promoted property is a single declaration, so the attribute applies to both sides. To
+deprecate only the field or only the argument, declare the property outside the
+constructor:
+
+```php
+#[DaggerFunction, Deprecated('Use reference instead.')]
+public string $tag;
+
+#[DaggerFunction]
+public function __construct(string $tag)
+{
+    $this->tag = $tag;
+}
+```
+
+Import `Dagger\Attribute\Deprecated`. The SDK does not read PHP's own `#[\Deprecated]`,
+which cannot mark a property or an argument. Without the import, `#[Deprecated]` in a
+namespaced file names a class that does not exist, and generation ignores it.
+
+A module reads `#[Deprecated]` from the first `dagger/dagger` release that publishes the
+library with it. With an earlier library, or on the built-in PHP runtime, generation
+ignores the attribute without an error.
 
 ## Generate SDK files
 

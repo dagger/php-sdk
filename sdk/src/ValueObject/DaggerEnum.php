@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\UnsupportedType;
 
 /** @internal Value Object used for enums to expose to Dagger. */
@@ -22,12 +23,17 @@ final readonly class DaggerEnum
 
     /**
      * @throws \RuntimeException if missing the DaggerObject Attribute
+     * @throws Invalid if the enum is deprecated
      * @throws UnsupportedType if the enum declares no cases
      */
     public static function fromReflection(\ReflectionEnum $enum): self
     {
         if (empty($enum->getAttributes(Attribute\DaggerObject::class))) {
             throw new \RuntimeException('class is not a DaggerObject');
+        }
+
+        if ($enum->getAttributes(Attribute\Deprecated::class) !== []) {
+            throw Invalid::cannotBeDeprecated($enum->getName(), 'an enum', 'its cases');
         }
 
         if ($enum->getCases() === []) {

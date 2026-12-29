@@ -88,6 +88,14 @@ class DangEntrypointRendererTest extends TestCase
         yield 'interface argument' => ['.withArg("shape", typeDef.withInterface("Shape"))'];
         yield 'interface list return' => ['function("shapes", typeDef.withListOf(typeDef.withInterface("Shape")))'];
         yield 'constructor' => [".withConstructor(\n          function(\"\", typeDef.withObject(\"Main\"))"];
+        yield 'deprecated object' => ['typeDef.withObject("Helper", deprecated: "Use Main instead.")'];
+        yield 'deprecated field' => ['.withField("label", typeDef.withKind(TypeDefKind.STRING_KIND), deprecated: "Use shout instead.")'];
+        yield 'deprecated function' => ["function(\"hello\", typeDef.withKind(TypeDefKind.STRING_KIND))\n            .withDeprecated(reason: \"Use greet instead.\")"];
+        yield 'deprecated argument without a reason' => ['.withArg("name", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), deprecated: "")'];
+        yield 'deprecated enum member' => ['.withEnumMember("Slow", value: "slow", deprecated: "Use Fast instead.")'];
+        yield 'deprecated interface function' => ["function(\"label\", typeDef.withKind(TypeDefKind.STRING_KIND))\n            .withDeprecated(reason: \"Use area instead.\")"];
+        yield 'deprecated constructor' => ["function(\"\", typeDef.withObject(\"Main\"))\n            .withDeprecated(reason: \"Construct a Helper instead.\")"];
+        yield 'deprecated constructor argument' => ['.withArg("source", typeDef.withOptional(true).withObject("Directory"), deprecated: "Unused.")'];
     }
 
     #[Test]

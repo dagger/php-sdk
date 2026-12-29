@@ -33,10 +33,12 @@ class Main
     public ?Helper $helper = null;
 
     #[Attribute\DaggerFunction]
+    #[Attribute\Deprecated('Construct a Helper instead.')]
     public function __construct(
         string $greeting = 'hello',
         #[Attribute\ListOfType(Mode::class)]
         array $modes = [],
+        #[Attribute\Deprecated('Unused.')]
         ?Directory $source = null,
     ) {
         $this->greeting = $greeting;
@@ -48,6 +50,15 @@ class Main
     #[Attribute\Doc('Reads the state.')]
     public function greet(): string
     {
+        return $this->greeting;
+    }
+
+    #[Attribute\DaggerFunction]
+    #[Attribute\Deprecated('Use greet instead.')]
+    public function hello(
+        #[Attribute\Deprecated]
+        ?string $name = null,
+    ): string {
         return $this->greeting;
     }
 

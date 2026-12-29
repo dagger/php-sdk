@@ -45,6 +45,13 @@ Local changes to the vendored files:
   string argument, also in a list or an input object, as a JSON string literal. The
   GraphQL client writes a string with a newline as a raw block string, and the
   engine rejects a control character such as ESC in it.
+- `src/ValueObject/Argument.php`, `src/ValueObject/DaggerField.php`,
+  `src/ValueObject/DaggerFunction.php`, `src/ValueObject/DaggerObject.php` and
+  `src/ValueObject/DaggerEnumCase.php` read `#[Deprecated]`. `Argument.php` refuses it
+  on a required argument, and `DaggerObject.php` and
+  `src/ValueObject/DaggerEnum.php` on an interface or an enum, through two factories of
+  `src/Exception/RegistrationError/Invalid.php`. Their tests in `tests/Unit/ValueObject/`
+  cover it.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
@@ -53,6 +60,9 @@ Files this repository adds, which have no counterpart in dagger/dagger:
 
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
   `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
+- `src/Attribute/Deprecated.php`, with its fixtures
+  `tests/Unit/Unsupported/DeprecatedEnum.php` and
+  `tests/Unit/Unsupported/DeprecatedInterface.php`.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
