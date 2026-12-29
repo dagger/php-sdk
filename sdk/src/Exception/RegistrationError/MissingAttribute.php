@@ -31,7 +31,7 @@ final class MissingAttribute extends \RuntimeException implements RegistrationEr
 
     public static function fieldListOfType(string $fieldName): self
     {
-        $missingAttribute = \Dagger\Attribute\ReturnsListOfType::class;
+        $missingAttribute = \Dagger\Attribute\ListOfType::class;
         return new self(
             "DaggerField '$fieldName' is an array"
             . ", array fields require $missingAttribute",

@@ -9,6 +9,9 @@ Local changes to the vendored files:
 - `src/Attribute/ListOfType.php` also targets properties. `DaggerField` already
   reads it from a property, and instantiating it there fails without this target.
 - `src/Attribute/Doc.php` also targets properties, for the same reason.
+- `src/Exception/RegistrationError/MissingAttribute.php` names `ListOfType` for an
+  array field without its attribute. Upstream names `ReturnsListOfType`, which
+  targets only methods.
 - `src/Codegen/CodeWriter.php` creates its target directory and fails when a write
   fails. The upstream tree commits `generated/`, so it never needs either.
 - `src/Codegen/CodeWriter.php`, `src/Codegen/Codegen.php`,
@@ -52,7 +55,8 @@ Local changes to the vendored files:
 Files this repository adds, which have no counterpart in dagger/dagger:
 
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
-  `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
+  `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/`,
+  `tests/Unit/ValueObject/DaggerFieldTest.php` and this file.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
