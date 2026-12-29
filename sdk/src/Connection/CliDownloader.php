@@ -169,15 +169,24 @@ class CliDownloader implements LoggerAwareInterface
 
         if ($this->isWindows()) {
             throw new RuntimeException('Not implemented');
-        } else {
-            file_put_contents($tmpBinFile, file_get_contents("phar://{$tmpArchiveFile}/dagger"));
         }
 
-        $archiveHash = hash_file('sha256', $tmpArchiveFile);
+        // Opening a compressed archive with phar:// inflates all of it in memory.
+        $tmpTarFile = "{$tmpBinFile}.tar";
+        try {
+            $isExtracted = @copy("compress.zlib://{$tmpArchiveFile}", $tmpTarFile)
+                && @copy("phar://{$tmpTarFile}/dagger", $tmpBinFile);
+            if (false === $isExtracted) {
+                $reason = error_get_last()['message'] ?? 'unknown error';
+                unlink($tmpBinFile);
+                throw new RuntimeException("Failed to extract the Dagger CLI from {$archiveUrl}: {$reason}");
+            }
 
-        unlink($tmpArchiveFile);
-
-        return $archiveHash;
+            return hash_file('sha256', $tmpArchiveFile);
+        } finally {
+            @unlink($tmpTarFile);
+            unlink($tmpArchiveFile);
+        }
     }
 
     private function getChecksumsUrl(string $daggerVersion): string

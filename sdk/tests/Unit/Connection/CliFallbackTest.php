@@ -8,8 +8,11 @@ use Dagger\Connection\Provisioning;
 use Dagger\Exception\CliFallbackFailed;
 use Dagger\Exception\CliReleaseUnavailable;
 use GraphQL\Client;
+use Phar;
+use PharData;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -107,6 +110,34 @@ final class CliFallbackTest extends TestCase
 
         self::assertNotInstanceOf(CliReleaseUnavailable::class, $error);
         self::assertStringContainsString('HTTP 500', $error->getMessage());
+    }
+
+    #[Test]
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function itExtractsTheCliWithoutHoldingItInMemory(): void
+    {
+        $cliSize = 64 * 1024 * 1024;
+        $downloader = $this->newDownloaderServing($this->createArchive('dagger', $cliSize));
+        memory_reset_peak_usage();
+        $memoryBefore = memory_get_usage();
+
+        $binPath = $downloader->download('released');
+
+        self::assertLessThan($cliSize / 4, memory_get_peak_usage() - $memoryBefore);
+        self::assertSame($cliSize, filesize($binPath));
+        self::assertSame(['dagger-released'], $this->cachedFiles());
+    }
+
+    #[Test]
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function itLeavesNoFileInTheCacheWhenTheCliCannotBeExtracted(): void
+    {
+        $downloader = $this->newDownloaderServing($this->createArchive('LICENSE', 1024));
+
+        $error = $this->catchError(fn() => $downloader->download('released'));
+
+        self::assertStringContainsString('Failed to extract the Dagger CLI', $error->getMessage());
+        self::assertSame([], $this->cachedFiles());
     }
 
     #[Test]
@@ -251,6 +282,47 @@ final class CliFallbackTest extends TestCase
     private function newConnection(): ProcessSessionConnection
     {
         return new ProcessSessionConnection($this->tempDir, false, new CliDownloader());
+    }
+
+    private function newDownloaderServing(string $archive): FakeCliDownloader
+    {
+        $downloader = new FakeCliDownloader([]);
+        $checksum = hash('sha256', $archive);
+        $archiveName = $downloader->archiveName('released');
+        $downloader->setResponses([
+            ["{$checksum}  {$archiveName}\n", 200],
+            [$archive, 200],
+        ]);
+
+        return $downloader;
+    }
+
+    private function createArchive(string $entry, int $size): string
+    {
+        $entryPath = $this->tempDir . DIRECTORY_SEPARATOR . 'entry';
+        $file = fopen($entryPath, 'w');
+        self::assertNotFalse($file);
+        ftruncate($file, $size);
+        fclose($file);
+
+        $tarPath = $this->tempDir . DIRECTORY_SEPARATOR . 'archive.tar';
+        $tar = new PharData($tarPath);
+        $tar->addFile($entryPath, $entry);
+        $tar->compress(Phar::GZ);
+
+        $archive = file_get_contents("{$tarPath}.gz");
+        self::assertNotFalse($archive);
+
+        return $archive;
+    }
+
+    /** @return list<string> */
+    private function cachedFiles(): array
+    {
+        $files = scandir($this->tempDir . DIRECTORY_SEPARATOR . 'dagger');
+        self::assertNotFalse($files);
+
+        return array_values(array_diff($files, ['.', '..']));
     }
 
     private function createDaggerExecutable(): string
