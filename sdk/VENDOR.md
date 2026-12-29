@@ -41,6 +41,9 @@ Local changes to the vendored files:
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
 - `composer.json` autoloads the `DaggerModule` namespace of the test fixtures for
   development.
+- `composer.json` does not require `webonyx/graphql-php`, which nothing uses. It
+  requires `ext-mbstring`, and `ext-tokenizer` and
+  `shipmonk/composer-dependency-analyser` for development.
 - `src/Client/QueryBuilder.php` and `src/Client/AbstractInputObject.php` write each
   string argument, also in a list or an input object, as a JSON string literal. The
   GraphQL client writes a string with a newline as a raw block string, and the
@@ -52,7 +55,8 @@ Local changes to the vendored files:
 Files this repository adds, which have no counterpart in dagger/dagger:
 
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
-  `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
+  `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/`,
+  `composer-dependency-analyser.php` and this file.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
