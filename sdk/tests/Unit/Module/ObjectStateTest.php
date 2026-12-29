@@ -17,6 +17,7 @@ use Dagger\Tests\Unit\Module\State\Node;
 use Dagger\Tests\Unit\Module\State\Untyped;
 use Dagger\Tests\Unit\Module\State\Version;
 use Dagger\ValueObject\Type;
+use DaggerModule\Helper;
 use DaggerModule\Mode;
 use DateInterval;
 use DateTime;
@@ -50,6 +51,8 @@ class ObjectStateTest extends TestCase
         yield 'private property of a parent' => [(new Build('one'))->withSecret('changed')];
         yield 'readonly property of a parent' => [new Build('one', zone: 'Europe/Paris')];
         yield 'nested plain objects' => [new Build('one', new Version('2', new Version('1')))];
+        yield 'list of a parent' => [(new Build('one'))->withModes([Mode::Fast, Mode::Slow])];
+        yield 'list of a plain object' => [new Build('one', self::versionWithLists())];
         yield 'object without properties' => [new Blank()];
         yield 'accessors of another type' => [new Accessors()];
 
@@ -103,11 +106,15 @@ class ObjectStateTest extends TestCase
                     'platform' => 'linux/amd64',
                     'source' => 'the-id',
                     'previous' => null,
+                    'modes' => [],
+                    'helper' => null,
+                    'next' => null,
                 ],
                 'cached' => false,
                 'attempts' => 0,
                 'secret' => 'default',
                 'zone' => 'UTC',
+                'modes' => [],
                 'ratio' => 2.0,
                 'id' => 0,
                 'size' => 0,
@@ -225,6 +232,8 @@ class ObjectStateTest extends TestCase
     public static function provideRefused(): Generator
     {
         yield 'null for a non-nullable property' => ['{"ratio":null}', 'ratio'];
+        yield 'text for a list' => ['{"version":{"modes":"Fast"}}', 'is not a value of the type'];
+        yield 'unknown enum case in a list' => ['{"version":{"modes":["Medium"]}}', "'Fast', 'Slow'"];
         yield 'text for an object' => ['{"version":"v1"}', 'Version'];
         yield 'unknown enum case' => ['{"mode":"Medium"}', "'Fast', 'Slow'"];
         yield 'int for an enum' => ['{"mode":1}', 'int'];
@@ -282,6 +291,18 @@ class ObjectStateTest extends TestCase
         $this->restore(Build::class, '{"built":3}');
 
         self::assertSame(0, Build::$built);
+    }
+
+    private static function versionWithLists(): Version
+    {
+        $version = new Version('1');
+        $version->modes = [Mode::Slow, null];
+        $version->helper = new Helper();
+        $version->helper->modes = [Mode::Fast];
+        $version->next = new Version('2');
+        $version->next->modes = [Mode::Fast];
+
+        return $version;
     }
 
     private static function negativeInterval(): DateInterval

@@ -138,7 +138,7 @@ final readonly class ValueCodec
 
     /**
      * The serialiser leaves an untyped array as it found it and knows nothing of
-     * ListOfType, so a declared list and any Dagger object that may hold one are
+     * ListOfType, so a declared list and any object that may hold one are
      * decoded here. They are removed first because a readonly property can only
      * be initialised once.
      *
@@ -151,9 +151,9 @@ final readonly class ValueCodec
         }
 
         $decoded = [];
-        foreach ((new ReflectionClass($class))->getProperties() as $property) {
-            $name = $property->getName();
-            $type = array_key_exists($name, $state) ? self::structuralType($property) : null;
+        foreach (array_keys($state) as $name) {
+            $property = StateNormalizer::property($class, (string) $name);
+            $type = $property === null ? null : self::structuralType($property);
             if ($type === null) {
                 continue;
             }
@@ -186,9 +186,13 @@ final readonly class ValueCodec
             return $attribute === null ? null : ListOfType::fromReflection($type, $attribute->newInstance());
         }
 
-        return class_exists($type->getName())
-            && (new ReflectionClass($type->getName()))->getAttributes(Attribute\DaggerObject::class) !== []
-            ? new Type($type->getName(), $type->allowsNull())
+        $class = $type->getName() === 'self' ? $property->class : $type->getName();
+
+        // The serialiser has its own normalizers for dates and other built-in classes.
+        return class_exists($class)
+            && !(new ReflectionClass($class))->isInternal()
+            && !is_subclass_of($class, DateTimeInterface::class)
+            ? new Type($class, $type->allowsNull())
             : null;
     }
 
