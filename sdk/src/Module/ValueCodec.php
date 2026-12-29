@@ -34,6 +34,7 @@ final readonly class ValueCodec
     {
         return new self(new Serialisation\Serialiser(
             [
+                new UnionSubscriber(),
                 new Serialisation\AbstractScalarSubscriber(),
                 new Serialisation\IdableSubscriber(),
                 new Serialisation\EnumSubscriber(),
@@ -147,7 +148,7 @@ final readonly class ValueCodec
         $decoded = [];
         foreach ((new ReflectionClass($class))->getProperties() as $property) {
             $name = $property->getName();
-            $type = array_key_exists($name, $state) ? self::structuralType($property) : null;
+            $type = array_key_exists($name, $state) ? self::structuralType($property, $state[$name]) : null;
             if ($type === null) {
                 continue;
             }
@@ -170,11 +171,11 @@ final readonly class ValueCodec
         return $object;
     }
 
-    private static function structuralType(ReflectionProperty $property): ListOfType|Type|null
+    private static function structuralType(ReflectionProperty $property, mixed $value): ListOfType|Type|null
     {
         $type = $property->getType();
         if (!$type instanceof ReflectionNamedType) {
-            return null;
+            return UnionProperty::fromReflection($property)?->typeOf($value);
         }
 
         if ($type->getName() === 'array') {

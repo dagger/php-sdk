@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dagger\Tests\Unit\Module\Union;
+
+use Dagger\Attribute;
+
+#[Attribute\DaggerObject]
+class Blank
+{
+}
