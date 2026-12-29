@@ -9,15 +9,21 @@ use Dagger\Client;
 use Dagger\Client\IdAble;
 use Dagger\Id;
 use Dagger\Json;
-use Dagger\Service\Serialisation;
+use Dagger\Service\Serialisation\EngineValueNormalizer;
+use Dagger\Service\Serialisation\StateNormalizer;
 use Dagger\TypeDefKind;
 use Dagger\ValueObject\ListOfType;
 use Dagger\ValueObject\Type;
+use DateTimeInterface;
 use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionProperty;
-use stdClass;
+use Symfony\Component\Serializer\Encoder\JsonEncoder;
+use Symfony\Component\Serializer\Normalizer\DateIntervalNormalizer;
+use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
+use Symfony\Component\Serializer\Normalizer\DateTimeZoneNormalizer;
+use Symfony\Component\Serializer\Serializer;
 
 /**
  * Decodes values that json_decode has already made structural.
@@ -25,24 +31,22 @@ use stdClass;
 final readonly class ValueCodec
 {
     public function __construct(
-        private Serialisation\Serialiser $serialiser,
+        private Serializer $serializer,
         private Client $client,
     ) {
     }
 
     public static function forClient(Client $client): self
     {
-        return new self(new Serialisation\Serialiser(
+        return new self(new Serializer(
             [
-                new Serialisation\AbstractScalarSubscriber(),
-                new Serialisation\IdableSubscriber(),
-                new Serialisation\EnumSubscriber(),
+                new EngineValueNormalizer($client),
+                new DateTimeNormalizer(),
+                new DateTimeZoneNormalizer(),
+                new DateIntervalNormalizer(),
+                new StateNormalizer(),
             ],
-            [
-                new Serialisation\AbstractScalarHandler(),
-                new Serialisation\IdableHandler($client),
-                new Serialisation\EnumHandler(),
-            ],
+            [new JsonEncoder()],
         ), $client);
     }
 
@@ -73,12 +77,9 @@ final readonly class ValueCodec
             TypeDefKind::STRING_KIND => is_string($value) ? $value : throw self::unexpected($value, $type),
             TypeDefKind::VOID_KIND => null,
             TypeDefKind::SCALAR_KIND => $this->decodeScalar($value, $type),
-            TypeDefKind::ENUM_KIND => $this->serialiser->deserialise(
-                json_encode($value, JSON_THROW_ON_ERROR),
-                $type->name,
-            ),
+            TypeDefKind::ENUM_KIND => $this->denormalize($value, $type->name),
             TypeDefKind::OBJECT_KIND => $type->isIdable()
-                ? $this->serialiser->deserialise(json_encode($value, JSON_THROW_ON_ERROR), $type->name)
+                ? $this->denormalize($value, $type->name)
                 : $this->decodeObject($value, $type->name),
             TypeDefKind::INTERFACE_KIND => $type->isDaggerInterface()
                 ? $this->decodeInterface($value, $type)
@@ -88,7 +89,7 @@ final readonly class ValueCodec
             default => throw new InvalidArgumentException("Cannot decode $type->name"),
         };
 
-        // EnumHandler reads an empty string as null.
+        // EngineValueNormalizer reads an empty string as null.
         if ($decoded === null && !$type->nullable && $type->typeDefKind !== TypeDefKind::VOID_KIND) {
             throw self::unexpected($value, $type);
         }
@@ -98,7 +99,7 @@ final readonly class ValueCodec
 
     public function encode(mixed $value, ListOfType|Type|null $type = null): string
     {
-        return $this->serialiser->serialise(self::encodable($value, $type));
+        return $this->serializer->serialize(self::encodable($value, $type), JsonEncoder::FORMAT);
     }
 
     private function decodeScalar(mixed $value, Type $type): mixed
@@ -107,13 +108,18 @@ final readonly class ValueCodec
             throw self::unexpected($value, $type);
         }
 
-        return $this->serialiser->deserialise(
-            json_encode(
-                is_string($value) ? $value : json_encode($value, JSON_THROW_ON_ERROR),
-                JSON_THROW_ON_ERROR,
-            ),
+        return $this->denormalize(
+            is_string($value) ? $value : json_encode($value, JSON_THROW_ON_ERROR),
             $type->name,
         );
+    }
+
+    /** @param class-string $class */
+    private function denormalize(mixed $value, string $class): ?object
+    {
+        return $this->serializer->denormalize($value, $class, JsonEncoder::FORMAT, [
+            DateTimeNormalizer::FORMAT_KEY => DateTimeInterface::RFC3339,
+        ]);
     }
 
     private function decodeInterface(mixed $id, Type $type): object
@@ -156,10 +162,7 @@ final readonly class ValueCodec
             unset($state[$name]);
         }
 
-        $object = $this->serialiser->deserialise(
-            json_encode($state === [] ? new stdClass() : $state, JSON_THROW_ON_ERROR),
-            $class,
-        );
+        $object = $this->denormalize($state, $class);
 
         foreach ($decoded as [$name, $declaringClass, $value]) {
             \Closure::bind(function () use ($name, $value): void {

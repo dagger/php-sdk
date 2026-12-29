@@ -23,6 +23,10 @@ final class Build extends AbstractBuild
 
     public int|string $id = 0;
 
+    public int|float $size = 0;
+
+    public Version|string|null $base = null;
+
     public ?Mode $mode = null;
 
     public ?Platform $platform = null;
@@ -42,7 +46,9 @@ final class Build extends AbstractBuild
         string $title,
         private readonly ?Version $version = null,
         private bool $cached = false,
+        string $zone = 'UTC',
     ) {
+        parent::__construct($zone);
         $this->title = "* $title";
     }
 

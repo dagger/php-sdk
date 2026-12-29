@@ -29,6 +29,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Throwable;
 
 /** The state of an object, which the engine keeps as JSON between two calls. */
@@ -47,6 +48,7 @@ class ObjectStateTest extends TestCase
     {
         yield 'readonly, promoted and private properties' => [new Build('one', cached: true)];
         yield 'private property of a parent' => [(new Build('one'))->withSecret('changed')];
+        yield 'readonly property of a parent' => [new Build('one', zone: 'Europe/Paris')];
         yield 'nested plain objects' => [new Build('one', new Version('2', new Version('1')))];
         yield 'object without properties' => [new Blank()];
         yield 'accessors of another type' => [new Accessors()];
@@ -57,11 +59,15 @@ class ObjectStateTest extends TestCase
                 'float' => ['ratio' => 0.1 + 0.2],
                 'int of a union' => ['id' => 12],
                 'numeric string of a union' => ['id' => '12'],
+                'whole float of a union' => ['size' => 2.0],
+                'object of a union' => ['base' => new Version('1')],
+                'text of a union' => ['base' => 'scratch'],
                 'enum' => ['mode' => Mode::Slow],
                 'scalar' => ['platform' => new Platform('linux/amd64')],
                 'immutable date' => ['startedAt' => new DateTimeImmutable('2024-01-02T03:04:05+02:00')],
                 'mutable date' => ['endedAt' => new DateTime('2024-01-02T03:04:05+02:00')],
                 'interval' => ['timeout' => new DateInterval('P1Y2M3DT4H5M6S')],
+                'negative interval' => ['timeout' => self::negativeInterval()],
                 'nested object without properties' => ['blank' => new Blank()],
             ] as $name => $properties
         ) {
@@ -88,9 +94,6 @@ class ObjectStateTest extends TestCase
         $build->blank = new Blank();
         $build->startedAt = new DateTimeImmutable('2024-01-02T03:04:05.678+02:00');
 
-        $saved = json_decode($this->save($build), true);
-        unset($saved['built']);
-
         self::assertEquals(
             [
                 'title' => '* one',
@@ -104,8 +107,11 @@ class ObjectStateTest extends TestCase
                 'cached' => false,
                 'attempts' => 0,
                 'secret' => 'default',
+                'zone' => 'UTC',
                 'ratio' => 2.0,
                 'id' => 0,
+                'size' => 0,
+                'base' => null,
                 'mode' => null,
                 'platform' => null,
                 'source' => 'the-id',
@@ -114,7 +120,7 @@ class ObjectStateTest extends TestCase
                 'timeout' => null,
                 'blank' => [],
             ],
-            $saved,
+            json_decode($this->save($build), true),
         );
     }
 
@@ -229,43 +235,61 @@ class ObjectStateTest extends TestCase
         yield 'text that is no interval' => ['{"timeout":"soon"}', 'interval'];
     }
 
-    #[Test]
-    public function itCastsAValueOfAnotherType(): void
+    #[Test, DataProvider('provideAnotherType')]
+    public function itRefusesAValueOfAnotherType(string $property, string $value, string $message): void
     {
-        $build = $this->restore(Build::class, '{"attempts":"abc","ratio":"1.5","cached":"false","title":7}');
+        self::expectException(NotNormalizableValueException::class);
+        self::expectExceptionMessage($message);
 
-        self::assertSame(0, $build->attempts());
-        self::assertSame(1.5, $build->ratio);
-        self::assertTrue($build->isCached());
-        self::assertSame('7', $build->title);
+        $this->restore(Build::class, "{\"$property\":$value}");
+    }
+
+    /** @return Generator<string, array{string, string, string}> */
+    public static function provideAnotherType(): Generator
+    {
+        yield 'text for an int' => ['attempts', '"abc"', '"attempts" attribute'];
+        yield 'numeric text for an int' => ['attempts', '"12"', 'must be one of "int" ("string" given)'];
+        yield 'float for an int' => ['attempts', '1.5', 'must be one of "int" ("float" given)'];
+        yield 'text for a float' => ['ratio', '"1.5"', 'must be one of "float" ("string" given)'];
+        yield 'text for a bool' => ['cached', '"false"', 'must be one of "bool" ("string" given)'];
+        yield 'int for a string' => ['title', '7', 'must be one of "string" ("int" given)'];
+        yield 'int for a private string of a parent' => ['secret', '7', 'must be one of "string" ("int" given)'];
+        yield 'float for a union without it' => ['id', '1.5', 'must be one of "int", "string" ("float" given)'];
     }
 
     #[Test, DataProvider('provideUntyped')]
-    public function itRefusesAnUntypedProperty(string $state): void
+    public function itRestoresAnUntypedPropertyAsItsJson(string $property, mixed $value): void
     {
-        self::expectExceptionMessage('You must define a type');
+        $untyped = new Untyped();
+        $untyped->$property = $value;
 
-        $this->restore(Untyped::class, $state);
+        self::assertSame($value, $this->restore(Untyped::class, $this->save($untyped))->$property);
     }
 
-    /** @return Generator<string, array{string}> */
+    /** @return Generator<string, array{string, mixed}> */
     public static function provideUntyped(): Generator
     {
-        yield 'array' => ['{"options":["a"]}'];
-        yield 'mixed' => ['{"anything":1}'];
+        yield 'list' => ['options', ['a', 1, null]];
+        yield 'map' => ['options', ['a' => ['b' => 2.0], 'c' => []]];
+        yield 'mixed' => ['anything', 1];
     }
 
     #[Test]
-    public function itSavesAndRestoresStaticProperties(): void
+    public function itLeavesStaticPropertiesOutOfTheState(): void
     {
-        Build::$built = 3;
-        $saved = $this->save(new Build('one'));
-        Build::$built = 0;
+        self::assertStringNotContainsString('built', $this->save(new Build('one')));
 
-        $this->restore(Build::class, $saved);
+        $this->restore(Build::class, '{"built":3}');
 
-        self::assertSame(3, Build::$built);
-        Build::$built = 0;
+        self::assertSame(0, Build::$built);
+    }
+
+    private static function negativeInterval(): DateInterval
+    {
+        $interval = new DateInterval('P7D');
+        $interval->invert = 1;
+
+        return $interval;
     }
 
     private function save(mixed $value): string

@@ -21,8 +21,10 @@ Local changes to the vendored files:
   and `src/Command/CodegenCommand.php` generate a client's `Query` fields as static
   methods of `Dagger\Clients\<Name>\Client`, which serve the target given by
   `--address` and `--pin` on the shared `Dagger::getClientInstance()`.
-- `tests/Unit/Service/Serialisation/SerialiserTest.php` uses `Id`. `ContainerId`
-  exists upstream only as a stale committed class, which a regenerated client lacks.
+- `composer.json` and `src/Service/Serialisation/` replace JMS Serializer with Symfony
+  Serializer. `EngineValueNormalizer`, `StateNormalizer` and `DeclaredTypeExtractor`
+  take the place of `Serialiser` and of its handlers and subscribers, and
+  `EngineValueNormalizerTest` that of their tests and of `tests/Unit/Fixture/EnumHolder.php`.
 - `src/ValueObject/DaggerFunction.php` accepts a check with a required
   `Workspace`, which the engine supplies. It validates checks, generators and up
   functions through one rule beside the agent's own, and builds constructors and
