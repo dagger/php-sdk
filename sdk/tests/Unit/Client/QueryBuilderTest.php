@@ -17,6 +17,21 @@ use PHPUnit\Framework\TestCase;
 class QueryBuilderTest extends TestCase
 {
     #[Test]
+    public function itOmitsOnlyANullFieldOfAnInputObject(): void
+    {
+        $input = new class extends AbstractInputObject {
+            public ?string $null = null;
+            public string $empty = '';
+            public string $zero = '0';
+            public int $int = 0;
+            public bool $false = false;
+            public array $list = [];
+        };
+
+        self::assertSame('{empty: "", zero: "0", int: 0, false: false, list: []}', (string) $input);
+    }
+
+    #[Test]
     public function itEscapesControlCharactersOfAMultiLineString(): void
     {
         $value = "\e[1mHello\e[0m\nworld";

@@ -21,6 +21,8 @@ Local changes to the vendored files:
   and `src/Command/CodegenCommand.php` generate a client's `Query` fields as static
   methods of `Dagger\Clients\<Name>\Client`, which serve the target given by
   `--address` and `--pin` on the shared `Dagger::getClientInstance()`.
+- `src/Client/AbstractInputObject.php` leaves out a field only when it is null. Upstream
+  also leaves out `''`, `'0'`, `0`, `false` and `[]`.
 - `tests/Unit/Service/Serialisation/SerialiserTest.php` uses `Id`. `ContainerId`
   exists upstream only as a stale committed class, which a regenerated client lacks.
 - `src/ValueObject/DaggerFunction.php` accepts a check with a required
@@ -61,8 +63,7 @@ not the upstream tree's tooling files.
 
 `phpstan.dist.neon` differs from the upstream file: it also analyses `tests/Unit/Module/`.
 The baseline holds the two errors that upstream records in `src/Client/`. Apart
-from `serve` and the escaping of string arguments, `src/Client/` is unchanged from
-upstream.
+from `serve` and the writing of arguments, `src/Client/` is unchanged from upstream.
 
 `generated/` is not committed. `Mod` generates it for each module from the schema
 of `PhpSDK.targetEngineVersion`, and the e2e module generates it for the unit

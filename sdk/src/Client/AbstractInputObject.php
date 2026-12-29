@@ -13,7 +13,7 @@ abstract class AbstractInputObject implements Stringable
         $first = true;
 
         foreach ($this as $name => $value) {
-            if (empty($value)) {
+            if ($value === null) {
                 continue;
             }
 
