@@ -11,6 +11,12 @@
     <rule ref="PSR1"/>
     <rule ref="PSR12"/>
 
+    <!-- This sniff reads a property hook as another declaration. -->
+    <rule ref="PSR2.Classes.PropertyDeclaration">
+        <exclude-pattern>tests/Unit/Module/PropertyHooks/*</exclude-pattern>
+        <exclude-pattern>tests/Unit/Module/Unsupported/*Propert*</exclude-pattern>
+    </rule>
+
     <!-- Lines of rendered Dang stay whole, so the template reads like its output. -->
     <rule ref="Generic.Files.LineLength">
         <exclude-pattern>src/Module/DangEntrypointRenderer\.php</exclude-pattern>

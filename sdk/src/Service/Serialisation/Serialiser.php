@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Service\Serialisation;
 
+use JMS\Serializer\DeserializationContext;
 use JMS\Serializer\EventDispatcher\EventDispatcher;
 use JMS\Serializer\EventDispatcher\PreDeserializeEvent;
 use JMS\Serializer\EventDispatcher\PreSerializeEvent;
@@ -18,12 +19,15 @@ final readonly class Serialiser
 {
     private Serializer $serializer;
 
+    private StoredProperties $storedProperties;
+
     /**
      * @param \JMS\Serializer\EventDispatcher\EventSubscriberInterface[] $subscribers
      * @param \JMS\Serializer\Handler\SubscribingHandlerInterface[] $handlers
      */
     public function __construct(array $subscribers = [], array $handlers = [])
     {
+        $this->storedProperties = new StoredProperties();
         $this->serializer = SerializerBuilder::create()
             ->configureListeners(
                 function (EventDispatcher $dispatcher) use ($subscribers) {
@@ -41,6 +45,7 @@ final readonly class Serialiser
             )
             ->addDefaultHandlers()
             ->setPropertyNamingStrategy(new IdenticalPropertyNamingStrategy())
+            ->setAccessorStrategy($this->storedProperties)
             ->build();
     }
 
@@ -49,7 +54,9 @@ final readonly class Serialiser
         return $this->serializer->serialize(
             $value,
             'json',
-            SerializationContext::create()->setSerializeNull(true),
+            SerializationContext::create()
+                ->setSerializeNull(true)
+                ->addExclusionStrategy($this->storedProperties),
         );
     }
 
@@ -63,6 +70,7 @@ final readonly class Serialiser
             $value,
             $type,
             'json',
+            DeserializationContext::create()->addExclusionStrategy($this->storedProperties),
         );
     }
 }

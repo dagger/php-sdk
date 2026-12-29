@@ -36,6 +36,12 @@ Local changes to the vendored files:
   v1.0.0-beta.27, `validateObjectFunction`). Its test fixture,
   `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php`, drops its check that
   returns a `Container`.
+- `src/ValueObject/DaggerObject.php` and `src/ValueObject/DaggerFunction.php` expose a
+  property with a `get` hook as a function without arguments, and
+  `src/ValueObject/DaggerField.php` refuses a virtual property with only a `set` hook.
+  `src/Service/Serialisation/Serialiser.php` leaves virtual properties out of an
+  object's state and reads and writes the others without running their hooks.
+- `src/Attribute/DaggerFunction.php` has a docblock.
 - `src/functions.php` requires `src/dag.php` when the file is there, which
   generation keeps only for a module with the global client, and disables the
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
@@ -51,13 +57,15 @@ Local changes to the vendored files:
 
 Files this repository adds, which have no counterpart in dagger/dagger:
 
-- `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
+- `src/Service/PropertyHooks.php`, `src/Service/Serialisation/StoredProperties.php`,
+  `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
   `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
 
-`phpcs.xml.dist` replaces the upstream `phpcs.xml`: it also checks `tests/Unit/Module/`.
+`phpcs.xml.dist` replaces the upstream `phpcs.xml`: it also checks `tests/Unit/Module/`,
+and skips a sniff that cannot read property hooks where the tests declare some.
 
 `phpstan.dist.neon` differs from the upstream file: it also analyses `tests/Unit/Module/`.
 The baseline holds the two errors that upstream records in `src/Client/`. Apart

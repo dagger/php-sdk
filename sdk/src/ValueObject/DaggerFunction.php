@@ -15,9 +15,10 @@ use Dagger\Service;
 use Dagger\Workspace;
 use ReflectionMethod;
 use ReflectionNamedType;
+use ReflectionProperty;
 use RuntimeException;
 
-/** @internal Value Object used for methods to expose to Dagger. */
+/** @internal Value Object used for methods and get hooks to expose to Dagger. */
 final readonly class DaggerFunction
 {
     /** @param Argument[] $arguments */
@@ -88,6 +89,14 @@ final readonly class DaggerFunction
             withUp: $method->getAttributes(Attribute\Up::class) !== [],
             withAgent: $method->getAttributes(Attribute\Agent::class) !== [],
         );
+    }
+
+    /** A get hook runs on each read, so its property is a function without arguments. */
+    public static function fromProperty(ReflectionProperty $property): self
+    {
+        $field = DaggerField::fromReflection($property);
+
+        return new self($field->name, $field->description, [], $field->type);
     }
 
     private static function getReturnType(

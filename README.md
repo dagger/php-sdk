@@ -161,6 +161,35 @@ directory.
 
 See [`php-sdk.dang`](./php-sdk.dang) for the full type surface.
 
+## Exposed properties
+
+`#[DaggerFunction]` on a public property exposes its value, which a caller reads like a
+function without arguments. Its `get` hook decides when PHP code runs:
+
+```php
+#[DaggerFunction]
+public string $tag = 'latest';
+
+#[DaggerFunction]
+public string $reference {
+    get => "docker.io/library/alpine:$this->tag";
+}
+```
+
+| Property | Dagger | Read by a caller |
+| --- | --- | --- |
+| without a `get` hook, such as `$tag` | field | the stored value, without running PHP |
+| with a `get` hook, such as `$reference` | function without arguments | runs the hook |
+
+Between two calls, the engine keeps the values the object stores, as they are: saving and
+restoring them runs no hook. A `set` hook runs only when the module assigns the property.
+A virtual property with only a `set` hook has no value to read, so generation refuses to
+expose it.
+
+Property hooks need PHP 8.4, which the module image has. In the `composer.json` of a
+module that uses them, set `require.php` to `^8.4` and raise `config.platform.php`, which
+a new module sets to `8.3.7`.
+
 ## Generated entrypoint
 
 Generation writes `sdk/` and a Dang entrypoint in `sdk/entrypoint/`: `main.dang`,
@@ -329,8 +358,8 @@ receives the argument as an instance of that class.
 
 Every method of a module interface needs `#[DaggerFunction]`. No method can be
 static or variadic, or be named `id` or `queryLeaf`. A module interface cannot have
-a constant named `GRAPHQL_TYPE`. A function of a module interface takes and returns
-only `bool`, `int`, `float`, `string`, `void` and non-null core objects such as
+a constant named `GRAPHQL_TYPE` or declare a property. A function of a module interface
+takes and returns only `bool`, `int`, `float`, `string`, `void` and non-null core objects such as
 `Directory`.
 
 A module function can return a module interface, or a list of one, that it

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
+use Dagger\Service\PropertyHooks;
 
 final readonly class DaggerObject
 {
@@ -61,14 +62,19 @@ final readonly class DaggerObject
             ->description
             ?? '';
 
-        $fieldReflections = array_filter(
+        $propertyReflections = array_filter(
             $class->getProperties(\ReflectionProperty::IS_PUBLIC),
             fn($f) => !empty($f->getAttributes(Attribute\DaggerFunction::class)),
         );
 
         $daggerFields = array_map(
             fn($r) => DaggerField::fromReflection($r),
-            $fieldReflections,
+            array_filter($propertyReflections, fn($p) => !PropertyHooks::haveGet($p)),
+        );
+
+        $propertyFunctions = array_map(
+            fn($r) => DaggerFunction::fromProperty($r),
+            array_filter($propertyReflections, PropertyHooks::haveGet(...)),
         );
 
         $methodReflections = array_filter(
@@ -85,7 +91,7 @@ final readonly class DaggerObject
             name: $class->name,
             description: $description,
             fields: $daggerFields,
-            functions: $daggerFunctions
+            functions: [...$propertyFunctions, ...$daggerFunctions],
         );
     }
 
@@ -115,6 +121,12 @@ final readonly class DaggerObject
         array $fields,
         array $functions,
     ): void {
+        foreach (array_count_values(array_map(fn($f) => $f->name, $functions)) as $name => $count) {
+            if ($count > 1) {
+                throw new \RuntimeException("A property and a method are both exposed as '$name'");
+            }
+        }
+
         $fields = array_combine(
             array_map(fn($f) => $f->name, $fields),
             array_map(fn($f) => ucfirst($f->name), $fields),

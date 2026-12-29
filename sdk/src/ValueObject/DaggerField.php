@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Exception\UnsupportedType;
+use Dagger\Service\PropertyHooks;
 use ReflectionProperty;
 use ReflectionNamedType;
 use RuntimeException;
@@ -25,6 +27,7 @@ final readonly class DaggerField
      * @throws RuntimeException
      * - if not decorated by the DaggerFunction Attribute
      * - if missing a type hint
+     * - if it only has a set hook
      *
      * @throws UnsupportedType
      * - for type hints that are not supported currently.
@@ -37,6 +40,10 @@ final readonly class DaggerField
                 $field->getName(),
                 Attribute\DaggerFunction::class
             ));
+        }
+
+        if (PropertyHooks::areVirtual($field) && !PropertyHooks::haveGet($field)) {
+            throw Invalid::writeOnlyProperty("$field->class::\$$field->name");
         }
 
         $description = (current($field

@@ -117,6 +117,12 @@ final readonly class InterfaceClients
             );
         }
 
+        foreach ($reflection->getProperties() as $property) {
+            throw new RuntimeException(
+                "The module interface $interface has the property \$$property->name; declare a method instead",
+            );
+        }
+
         foreach ($reflection->getMethods() as $method) {
             $problem = match (true) {
                 $method->getAttributes(Attribute\DaggerFunction::class) === [] => 'has no #[DaggerFunction]',
