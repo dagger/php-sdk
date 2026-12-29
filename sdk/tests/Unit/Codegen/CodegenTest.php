@@ -152,6 +152,28 @@ class CodegenTest extends TestCase
         $this->generate($schema, 'list');
     }
 
+    #[Test]
+    public function itDefaultsToNullTheOptionalInputFieldsAfterTheLastRequiredOne(): void
+    {
+        $this->generate(IntrospectionSchema::fromArray(['__schema' => ['types' => [[
+            'kind' => 'INPUT_OBJECT',
+            'name' => 'PortForward',
+            'inputFields' => [
+                ['name' => 'frontend', 'type' => ['kind' => 'SCALAR', 'name' => 'Int']],
+                ['name' => 'backend', 'type' => ['kind' => 'NON_NULL', 'ofType' => ['kind' => 'SCALAR', 'name' => 'Int']]],
+                ['name' => 'label', 'type' => ['kind' => 'SCALAR', 'name' => 'String'], 'defaultValue' => '""'],
+                ['name' => 'protocol', 'type' => ['kind' => 'ENUM', 'name' => 'NetworkProtocol'], 'defaultValue' => 'TCP'],
+            ],
+        ]]]]), null);
+
+        self::assertStringContainsString(<<<'PHP'
+                    public ?int $frontend,
+                    public int $backend,
+                    public ?string $label = '',
+                    public ?NetworkProtocol $protocol = null,
+            PHP, $this->read('PortForward.php'));
+    }
+
     private function generate(IntrospectionSchema $schema, ?string $module): void
     {
         $io = new SymfonyStyle(new ArrayInput([]), new NullOutput());

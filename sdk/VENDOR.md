@@ -11,6 +11,8 @@ Local changes to the vendored files:
 - `src/Attribute/Doc.php` also targets properties, for the same reason.
 - `src/Codegen/CodeWriter.php` creates its target directory and fails when a write
   fails. The upstream tree commits `generated/`, so it never needs either.
+- `src/Codegen/Introspection/NewCodegenVisitor.php` gives `null` as the default value of
+  an input object's optional fields that follow its last required one.
 - `src/Codegen/CodeWriter.php`, `src/Codegen/Codegen.php`,
   `src/Codegen/Introspection/NewCodegenVisitor.php` and `src/Command/CodegenCommand.php`
   partition the schema by `@sourceMap(module:)`. Without `--client`, it generates what

@@ -64,8 +64,12 @@ class NewCodegenVisitor extends CodeWriter
         }
 
         $constructor = $inputObjectClass->addMethod('__construct');
+        $lastRequired = array_key_last(array_filter(
+            $type->inputFields,
+            static fn (IntrospectionInputValue $field) => $field->isRequired(),
+        )) ?? -1;
 
-        foreach ($type->inputFields as $field) {
+        foreach ($type->inputFields as $position => $field) {
             $fieldType = $field->type;
             if ($fieldType->isList()) {
                 $phpParameterType = 'array';
@@ -82,6 +86,9 @@ class NewCodegenVisitor extends CodeWriter
 
             if ($field->defaultValue !== null && $fieldType->isBuiltinScalar()) {
                 $constructorParameter->setDefaultValue(json_decode($field->defaultValue, true));
+            } elseif ($position > $lastRequired) {
+                // PHP ignores a default value before a required parameter.
+                $constructorParameter->setDefaultValue(null);
             }
         }
 
