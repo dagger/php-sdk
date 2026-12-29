@@ -95,7 +95,17 @@ client is temporary: move the code to `core()`.
 
 A role attribute next to `#[DaggerFunction]` registers the function for a CLI command. The
 SDK rejects a role function that does not match its row in the table. An argument is
-optional when it has a default value, a nullable type or `#[DefaultPath]`; others are required.
+optional when it has a default value or `#[DefaultPath]`; others are required.
+
+A nullable type is not a default value, as in PHP: write `?string $tag = null`, after every
+required argument. Generation with a library later than `v1.0.0` refuses `?string $tag`.
+It also refuses `?string ...$tags`, whose `?` allows `null` values, not a `null` list. For a list
+that may be `null`, write `#[ListOfType('string')] ?array $tags = null`.
+
+`dagger call` cannot pass `null` to a string argument: `--tag=null` is the string `null`, and
+`--tag=`, like `--tag=""`, is an empty string. Leave the flag out to get the default value. A
+GraphQL query can pass `null`, which reaches the function in place of the default value: with
+`?string $tag = 'dev'`, an omitted argument is `'dev'` and an explicit `null` is `null`.
 
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
