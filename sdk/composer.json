@@ -12,8 +12,8 @@
         "nette/php-generator": "^4.2.0",
         "psr/log": "^3.0.2",
         "roave/better-reflection": "^6.65",
-        "symfony/process": "^7.3.4",
-        "symfony/console": "^7.3.4",
+        "symfony/process": "^7.3.4 || ^8.0",
+        "symfony/console": "^7.3.4 || ^8.0",
         "webonyx/graphql-php": "^15.24"
     },
     "autoload": {
