@@ -23,7 +23,8 @@ Local changes to the vendored files:
   `--address` and `--pin` on the shared `Dagger::getClientInstance()`.
 - `composer.json` and `src/Service/Serialisation/` replace JMS Serializer with Symfony
   Serializer. `EngineValueNormalizer`, `StateNormalizer` and `DeclaredTypeExtractor`
-  take the place of `Serialiser` and of its handlers and subscribers, and
+  take the place of `Serialiser` and of its handlers and subscribers,
+  `JmsAttributes` still leaves out a property that a module excluded with JMS, and
   `EngineValueNormalizerTest` that of their tests and of `tests/Unit/Fixture/EnumHolder.php`.
 - `src/ValueObject/DaggerFunction.php` accepts a check with a required
   `Workspace`, which the engine supplies. It validates checks, generators and up

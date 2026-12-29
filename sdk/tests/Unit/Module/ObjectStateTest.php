@@ -14,6 +14,8 @@ use Dagger\Platform;
 use Dagger\Tests\Unit\Module\State\Accessors;
 use Dagger\Tests\Unit\Module\State\Blank;
 use Dagger\Tests\Unit\Module\State\Build;
+use Dagger\Tests\Unit\Module\State\JmsExcluded;
+use Dagger\Tests\Unit\Module\State\JmsPolicy;
 use Dagger\Tests\Unit\Module\State\Node;
 use Dagger\Tests\Unit\Module\State\Paths;
 use Dagger\Tests\Unit\Module\State\Untyped;
@@ -29,6 +31,7 @@ use Generator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -298,6 +301,29 @@ class ObjectStateTest extends TestCase
         $this->restore(Build::class, '{"built":3}');
 
         self::assertSame(0, Build::$built);
+    }
+
+    #[Test, IgnoreDeprecations, DataProvider('provideJmsExclusions')]
+    public function itLeavesOutWhatJmsAttributesExcludeAndDeprecatesThem(object $object): void
+    {
+        $this->expectUserDeprecationMessageMatches('/leave .+::\$token out of the state/');
+
+        self::assertSame('{"name":"one"}', $this->save($object));
+    }
+
+    /** @return Generator<string, array{object}> */
+    public static function provideJmsExclusions(): Generator
+    {
+        yield 'excluded property' => [new JmsExcluded()];
+        yield 'property not exposed' => [new JmsPolicy()];
+    }
+
+    #[Test, IgnoreDeprecations]
+    public function itDeprecatesAJmsAttributeWithoutEffect(): void
+    {
+        $this->expectUserDeprecationMessageMatches('/JMS attribute Type on .+::\$name has no effect/');
+
+        $this->save(new JmsExcluded());
     }
 
     private static function versionWithLists(): Version

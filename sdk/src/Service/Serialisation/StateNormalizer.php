@@ -78,13 +78,13 @@ final class StateNormalizer extends AbstractObjectNormalizer
         $reflection = new ReflectionObject($object);
         do {
             foreach ($reflection->getProperties() as $property) {
-                if (!$property->isStatic()) {
-                    $names[$property->name] = $property->name;
+                if (!$property->isStatic() && !isset($names[$property->name])) {
+                    $names[$property->name] = JmsAttributes::exclude($property) ? null : $property->name;
                 }
             }
         } while ($reflection = $reflection->getParentClass());
 
-        return array_values($names);
+        return array_values(array_filter($names, is_string(...)));
     }
 
     protected function getAttributeValue(
