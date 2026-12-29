@@ -43,8 +43,9 @@ class CallDispatcherTest extends TestCase
     {
         yield 'state reaches the function' => ['"hi"', 'greet', '{}'];
         yield 'required argument' => ['"x"', 'required', '{"value":"x"}'];
-        yield 'omitted nullable without a default is null' => ['"was null"', 'nullable', '{}'];
-        yield 'given null without a default' => ['"was null"', 'nullable', '{"value":null}'];
+        yield 'omitted takes a null default' => ['"was null"', 'nullable', '{}'];
+        yield 'given null for a null default' => ['"was null"', 'nullable', '{"value":null}'];
+        yield 'omitted nullable with a default path is null' => ['"was null"', 'nullableDirectory', '{}'];
         yield 'omitted takes the declared default' => ['"fallback"', 'defaulted', '{}'];
         yield 'given null overrides the declared default' => ['"was null"', 'defaulted', '{"value":null}'];
         yield 'given value overrides the declared default' => ['"x"', 'defaulted', '{"value":"x"}'];

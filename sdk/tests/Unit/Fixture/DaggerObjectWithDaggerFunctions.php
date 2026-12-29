@@ -10,7 +10,6 @@ use Dagger\Attribute\DaggerObject;
 use Dagger\Attribute\DefaultPath;
 use Dagger\Attribute\Doc;
 use Dagger\Attribute\Ignore;
-use Dagger\Container;
 use Dagger\Directory;
 use Dagger\File;
 use Dagger\Json;
@@ -60,10 +59,6 @@ final class DaggerObjectWithDaggerFunctions
     }
 
     #[DaggerFunction]
-    public function implicitlyOptionalString(?string $value): void {
-    }
-
-    #[DaggerFunction]
     public function explicitlyOptionalString(?string $value = null): void
     {
     }
@@ -93,12 +88,7 @@ final class DaggerObjectWithDaggerFunctions
     }
 
     #[DaggerFunction]
-    public function implicitlyOptionalContainer(?Container $value): void
-    {
-    }
-
-    #[DaggerFunction]
-    public function explicitlyOptionalFile(?File $value): void
+    public function explicitlyOptionalFile(?File $value = null): void
     {
     }
 
@@ -205,19 +195,6 @@ final class DaggerObjectWithDaggerFunctions
                     new ValueObject\Type('void'),
                 ),
                 new ValueObject\DaggerFunction(
-                    'implicitlyOptionalString',
-                    null,
-                    [
-                        new ValueObject\Argument(
-                            'value',
-                            '',
-                            new ValueObject\Type('string', true),
-                            new Json('null'),
-                        )
-                    ],
-                    new ValueObject\Type('void'),
-                ),
-                new ValueObject\DaggerFunction(
                     'explicitlyOptionalString',
                     null,
                     [
@@ -291,19 +268,6 @@ final class DaggerObjectWithDaggerFunctions
                             new ValueObject\Type('string'),
                             new Json('"second"'),
                         )
-                    ],
-                    new ValueObject\Type('void'),
-                ),
-                new ValueObject\DaggerFunction(
-                    'implicitlyOptionalContainer',
-                    null,
-                    [
-                        new ValueObject\Argument(
-                            'value',
-                            '',
-                            new ValueObject\Type(Container::class, true),
-                            new Json('null'),
-                        ),
                     ],
                     new ValueObject\Type('void'),
                 ),

@@ -24,6 +24,22 @@ final class Invalid extends \RuntimeException implements RegistrationError
             TEXT);
     }
 
+    public static function nullableWithoutDefault(string $methodName, string $argName): self
+    {
+        return new self(<<<TEXT
+            '$methodName' takes the nullable argument '$argName' without a default value, so PHP requires it.
+            Give it a default value, such as '= null', after every required argument, or a non-nullable type.
+            TEXT);
+    }
+
+    public static function nullableVariadic(string $methodName, string $argName): self
+    {
+        return new self(<<<TEXT
+            '$methodName' takes the nullable variadic argument '$argName': its '?' allows null values, not a null list.
+            Give it a non-nullable type, or take '?array \$$argName = null' with #[ListOfType].
+            TEXT);
+    }
+
     public static function agentTakesOneBase(string $methodName): self
     {
         return new self(<<<TEXT

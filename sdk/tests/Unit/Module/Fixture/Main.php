@@ -78,7 +78,7 @@ class Main
     }
 
     #[Attribute\DaggerFunction]
-    public function nullable(?string $value): string
+    public function nullable(?string $value = null): string
     {
         return $value ?? 'was null';
     }
@@ -112,6 +112,12 @@ class Main
         Directory $directory,
     ): string {
         return (string) $directory->id();
+    }
+
+    #[Attribute\DaggerFunction]
+    public function nullableDirectory(#[Attribute\DefaultPath('./docs')] ?Directory $docs): string
+    {
+        return $docs === null ? 'was null' : (string) $docs->id();
     }
 
     #[Attribute\DaggerFunction]

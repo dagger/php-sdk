@@ -71,13 +71,14 @@ class DangEntrypointRendererTest extends TestCase
         yield 'up' => ["function(\"serve\", typeDef.withObject(\"Service\"))\n            .withUp"];
         yield 'agent' => ["function(\"assist\", typeDef.withObject(\"LLM\"))\n            .withAgent"];
         yield 'required argument' => ['.withArg("mode", typeDef.withEnum("Mode"))'];
-        yield 'nullable argument has no default' => ['.withArg("value", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND))'];
+        yield 'null default is left out' => ['.withArg("value", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND))'];
         yield 'string default' => ['.withArg("value", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"fallback\"" :: Dagger.JSON!))'];
         yield 'int default' => ['.withArg("number", typeDef.withKind(TypeDefKind.INTEGER_KIND), defaultValue: ("3" :: Dagger.JSON!))'];
         yield 'bool default' => ['.withArg("on", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), defaultValue: ("true" :: Dagger.JSON!))'];
         yield 'empty list default' => ['.withArg("modes", typeDef.withListOf(typeDef.withEnum("Mode")), defaultValue: ("[]" :: Dagger.JSON!))'];
         yield 'nested list' => ['.withArg("rows", typeDef.withListOf(typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND))))'];
         yield 'path and ignore' => ['.withArg("directory", typeDef.withObject("Directory"), defaultPath: "./src", ignore: ["vendor", "**/*.log"])'];
+        yield 'nullable path' => ['.withArg("docs", typeDef.withOptional(true).withObject("Directory"), defaultPath: "./docs")'];
         yield 'scalar' => ['.withArg("platform", typeDef.withScalar("Platform"))'];
         yield 'scalar named differently in the schema' => ['.withArg("json", typeDef.withScalar("JSON"))'];
         yield 'idable object' => ['.withArg("base", typeDef.withObject("Container"))'];
