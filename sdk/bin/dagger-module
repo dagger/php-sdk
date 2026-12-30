@@ -13,39 +13,61 @@ use GraphQL\Exception\QueryError;
 const USAGE = 'usage: dagger-module generate --name <module> --client-version <version> --output <directory>'
     . ' | call --output <file>';
 
+/** The options of each command, all required. */
+const OPTIONS = [
+    'generate' => ['name', 'client-version', 'output'],
+    'call' => ['output'],
+];
+
 function fail(string $message, int $code = 1): never
 {
     fwrite(STDERR, "dagger-module: $message\n");
     exit($code);
 }
 
-/** @return array<string, string> */
-function options(array $args): array
+function misuse(string $problem): never
+{
+    fail("$problem\n" . USAGE, 2);
+}
+
+/**
+ * @param list<string> $args
+ * @param list<string> $names
+ * @return array<string, string>
+ */
+function options(array $args, array $names): array
 {
     $options = [];
     foreach (array_chunk($args, 2) as $pair) {
-        if (count($pair) !== 2 || !str_starts_with($pair[0], '--')) {
-            fail(USAGE, 2);
+        $name = str_starts_with($pair[0], '--') ? substr($pair[0], 2) : null;
+        if (!in_array($name, $names, true)) {
+            misuse("unexpected argument $pair[0]");
         }
-        $options[substr($pair[0], 2)] = $pair[1];
+        if (count($pair) !== 2) {
+            misuse("--$name needs a value");
+        }
+        if (isset($options[$name])) {
+            misuse("--$name is given twice");
+        }
+        $options[$name] = $pair[1];
+    }
+    foreach ($names as $name) {
+        if (!isset($options[$name])) {
+            misuse("--$name is missing");
+        }
     }
 
     return $options;
 }
 
-function required(array $options, string $name): string
-{
-    return $options[$name] ?? fail(USAGE, 2);
-}
+$mode = $argv[1] ?? '';
+$options = options(array_slice($argv, 2), OPTIONS[$mode] ?? misuse("unknown command '$mode'"));
 
 $autoload = getcwd() . '/vendor/autoload.php';
 if (!is_file($autoload)) {
     fail("the module's dependencies are not installed: $autoload does not exist");
 }
 require $autoload;
-
-$mode = $argv[1] ?? '';
-$options = options(array_slice($argv, 2));
 
 // Made before the function runs, which may change the working directory.
 $functionError = FunctionError::forModule(dirname(__DIR__), (string) getcwd());
@@ -60,14 +82,14 @@ if ($mode === 'call') {
 try {
     switch ($mode) {
         case 'generate':
-            $clientVersion = required($options, 'client-version');
+            $clientVersion = $options['client-version'];
             $description = Description::fromDirectory(getcwd() . '/src');
-            $naming = Dagger::getClientInstance()->naming($clientVersion)->module(required($options, 'name'));
-            DangEntrypointRenderer::write($description, $naming, $clientVersion, required($options, 'output'));
+            $naming = Dagger::getClientInstance()->naming($clientVersion)->module($options['name']);
+            DangEntrypointRenderer::write($description, $naming, $clientVersion, $options['output']);
             InterfaceClients::write($description, getcwd() . '/sdk/generated/ModuleInterfaces', $naming);
             break;
         case 'call':
-            $output = required($options, 'output');
+            $output = $options['output'];
             $request = json_decode((string) stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
             $result = (new CallDispatcher(ValueCodec::forClient(Dagger::getClientInstance())))->call(
                 $request['receiverType'] ?? fail('the request has no receiverType', 2),
@@ -80,8 +102,6 @@ try {
             }
             file_put_contents($output, $result);
             break;
-        default:
-            fail(USAGE, 2);
     }
 } catch (Throwable $t) {
     if ($mode === 'call') {
